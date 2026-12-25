@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
-bl_info = {'name': 'NE Lens • Shot Compare', 'author': 'Neue Episteme', 'version': (0, 5, 0), 'blender': (4, 3, 0), 'location': 'View3D > Sidebar > NE Lens', 'category': 'Camera'}
+bl_info = {'name': 'NE Lens • Shot Compare', 'author': 'Neue Episteme', 'version': (0, 6, 0), 'blender': (4, 3, 0), 'location': 'View3D > Sidebar > NE Lens', 'category': 'Camera'}
 
 import bpy, json
-from . import optics, batch
+from . import optics, batch, studio
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 
@@ -98,6 +98,10 @@ def build(ctx,obj,profiles=None):
             shape = s.ne_shape_a if profiles else getattr(s,'ne_shape_'+k)
             data.dof.aperture_blades, data.dof.aperture_ratio = optics.LOOKS[shape][1:3]
             cam['ne_shape'] = shape
+            ctx.view_layer.update()
+            framing=measure(s,cam,pts)
+            cam['ne_box']=framing.get('height',-1.)
+            cam['ne_status']=framing['status']
             cam['ne_iris_mode']=s.ne_iris
             cam["ne_target"]=obj
             cam["ne_frame"]=s.frame_current
@@ -167,8 +171,9 @@ class NE_OT_switch(bpy.types.Operator):
         cam=ctx.scene.objects.get(self.camera_name)
         if not cam or cam.type!='CAMERA': return {'CANCELLED'}
         ctx.scene.camera=cam
-        ctx.space_data.camera=cam
-        ctx.space_data.region_3d.view_perspective='CAMERA'
+        if ctx.space_data and ctx.space_data.type=='VIEW_3D':
+            ctx.space_data.camera=cam
+            ctx.space_data.region_3d.view_perspective='CAMERA'
         return {'FINISHED'}
 
 def variants(s):
@@ -205,13 +210,21 @@ FAMILIES = ["ARRI Signature", "ARRI / ZEISS Master", "ARRI / ZEISS Ultra",
 GATES = [('SOURCE', 'Use source camera', 'Preserve sensor fit and dimensions'),
          ('36', '36 mm width', 'Horizontal fit'),
          ('25', '25 mm width', 'Horizontal fit'),
-         ('CUSTOM', 'Custom width', 'Horizontal fit')]
+         ('CUSTOM', 'Custom width', 'Horizontal fit'),
+         ('27.99','ARRI ALEXA 35 • 27.99 mm','4.6K open gate width'),
+         ('36.70','ARRI ALEXA Mini LF • 36.70 mm','4.5K open gate width'),
+         ('27.03','RED KOMODO 6K • 27.03 mm','Sensor width'),
+         ('40.96','RED V-RAPTOR 8K VV • 40.96 mm','Sensor width')]
 
 
 def matches(scene):
     terms = scene.ne_query.casefold().split()
     return sorted(((key, item) for key, item in LIB.items()
                    if (scene.ne_family == 'ALL' or key.split('_')[0] == scene.ne_family)
+                   and (scene.ne_shelf=='ALL' or
+                        (scene.ne_shelf=='FAV' and key in scene.ne_stars.split()) or
+                        (scene.ne_shelf=='OLD' and key.startswith(('L4_', 'L5_', 'L6_'))) or
+                        (scene.ne_shelf=='MOD' and key.startswith(('L0_', 'L1_', 'L2_', 'L3_'))))
                    and all(t in label(item).casefold() for t in terms)),
                   key=lambda pair: pair[1]['mm'])
 
@@ -234,24 +247,17 @@ class NE_PT_browser(bpy.types.Panel):
     def draw(self, ctx):
         s = ctx.scene
         layout = self.layout
+        layout.prop(s,'ne_shelf',text='')
         layout.prop(s, 'ne_family', text='')
         layout.prop(s, 'ne_query', text='', icon='VIEWZOOM')
         layout.prop(s, 'ne_slot', expand=True)
         results = matches(s)
         layout.label(text=f'{len(results)} matches • choose a lens')
-        if batch.icons:
-            layout.label(text='Last shootout • session previews')
-            grid=layout.grid_flow(columns=2,even_columns=True)
-            for key,item in results:
-                if key in batch.icons:
-                    card=grid.box()
-                    card.template_icon(icon_value=batch.icons[key].icon_id,scale=5)
-                    card.operator_context='EXEC_DEFAULT'
-                    op=card.operator('ne.find_lens',text=str(item['mm'])+' mm')
-                    op.choice=key
-                    op.slot=s.ne_slot
+        studio.cards(layout,s,results)
         for key, item in results:
             row = layout.row(align=True)
+            op=row.operator('ne.library',text='',icon='SOLO_ON' if key in s.ne_stars.split() else 'SOLO_OFF')
+            op.action,op.key='FAVORITE',key
             queued=key in s.ne_queue.split()
             row.operator('ne.queue',text='',icon='CHECKBOX_HLT' if queued else 'CHECKBOX_DEHLT').key=key
             selected = getattr(s, 'ne_id_' + s.ne_slot) == key
@@ -266,10 +272,17 @@ class NE_PT_lens(bpy.types.Panel):
     bl_space_type='VIEW_3D'
     bl_region_type='UI'
     bl_category="NE Lens"
-    bl_label="Shot Compare"
+    bl_label="NE LENS    /    06     Shot Compare"
     def draw(self,ctx):
         s=ctx.scene
         col=self.layout
+        mode=col.box()
+        mode.prop(s,'ne_mode',text='')
+        if s.ne_mode=='MATCH':
+            mode.label(text='Camera moves • box size held')
+            mode.prop(s,'ne_fill',slider=True)
+        else:
+            mode.label(text='Camera stays • framing changes')
         col.label(text="Select a mesh as subject")
         for k in 'abc':
             box=col.box()
@@ -285,15 +298,23 @@ class NE_PT_lens(bpy.types.Panel):
         col.prop(s,'ne_gate',text='Gate')
         if s.ne_gate == 'CUSTOM':
             col.prop(s,'ne_width')
-        col.prop(s,'ne_mode',text='')
-        if s.ne_mode=='MATCH': col.prop(s,'ne_fill',slider=True)
         col.prop(s,'ne_iris',text='')
         if s.ne_iris!='OFF': col.prop(s,'ne_fstop')
         if s.ne_iris=='PROXY': col.label(text="T as f is approximate",icon='INFO')
         col.operator("ne.compare_lenses")
         cams=variants(s)
         if cams:
-            col.label(text=cams[0]['ne_target'].name)
+            col.label(text=cams[0]['ne_target'].name+' / '+cams[0].get('ne_mode',''))
+            col.label(text='At creation • box / focus in BU')
+            for c in cams:
+                h=c.get('ne_box',-1)
+                if h>=0:
+                    col.label(text=f"{c.name[0]}    {h:.0%}    /    {c.data.dof.focus_distance:.2f} BU    {c.get('ne_status','')}")
+                else:
+                    col.label(text=c.name[0]+'    Check clipping')
+            if len(cams)>=2:
+                target=cams[1] if s.camera==cams[0] else cams[0]
+                col.operator('ne.switch_lens',text='A / B    •    Switch to '+target.name[0]).camera_name=target.name
             for c in [s.ne_source]+cams:
                 if c:
                     op=col.operator('ne.switch_lens',text=c.name,depress=s.camera==c)
@@ -306,6 +327,7 @@ classes=(NE_OT_find,NE_OT_compare,NE_OT_switch,NE_OT_audit,NE_PT_lens,NE_PT_brow
 def register():
     optics.register()
     batch.register()
+    studio.register()
     for cls in classes: bpy.utils.register_class(cls)
     S=bpy.types.Scene
     for k,n in zip('abc',(24,50,85)):
@@ -318,9 +340,9 @@ def register():
         [(f'L{i}', name, '') for i, name in enumerate(FAMILIES)])
     S.ne_query = bpy.props.StringProperty(name='Filter lenses')
     S.ne_slot = bpy.props.EnumProperty(items=[(k, k.upper(), '') for k in 'abc'])
-    S.ne_mode=bpy.props.EnumProperty(name='Position',items=[
-        ('MATCH','Match subject height','Dolly along optical axis and recenter'),
-        ('FIXED','Keep camera position','Keep source position, orientation and shift')])
+    S.ne_mode=bpy.props.EnumProperty(name='Position',default='FIXED',items=[
+        ('MATCH','Dolly • match box height','Dolly along optical axis and recenter'),
+        ('FIXED','Locked • compare focal lengths','Keep source position, orientation and shift')])
     S.ne_iris=bpy.props.EnumProperty(name='Depth of field',items=[
         ('OFF','DOF off','Geometric comparison'),
         ('COMMON','Shared f-number','Creative setting, unrestricted'),
@@ -331,6 +353,7 @@ def register():
     S.ne_source=bpy.props.PointerProperty(type=bpy.types.Object)
     S.ne_result=bpy.props.StringProperty()
 def unregister():
+    studio.unregister()
     batch.unregister()
     optics.unregister()
     for k in ('gate','width','family','query','slot','id_a','id_b','id_c','mode','iris','fstop','a','b','c','fill','group','source','result'): delattr(bpy.types.Scene,'ne_'+k)

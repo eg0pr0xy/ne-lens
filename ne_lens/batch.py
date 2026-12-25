@@ -102,16 +102,20 @@ def caption(a,x,y,text,color,scale=1):
         x+=6*scale
 
 
-def sheet(tiles):
+def sheet(tiles,records,mode):
     h,w,_=tiles[0][0].shape
     g=12
     a=np.full((64+3*(h+64),4*(w+g)+g,4),.011,np.float32)
     a[:,:,3]=1
-    caption(a,14,20,'NE LENS   /   12 CAMERA TEST',.94,3)
+    caption(a,14,20,'NE LENS   /   '+('FIXED CAMERA' if mode=='FIXED' else 'MATCH BOX HEIGHT'),.94,3)
     for n,(data,item) in enumerate(tiles):
         x,y=g+(n%4)*(w+g),64+(n//4)*(h+64)
         a[y:y+h,x:x+w]=data[::-1]
         caption(a,x,y+h+9,f"{n+1:02}  /  {item['mm']} MM",[1,.52,.12],2)
+        rec=records[n]
+        box=rec['box_fraction']
+        size=f"BOX {100*box:.0f} PCT" if box>=0 else 'CLIP'
+        caption(a,x+172,y+h+12,f"{size}  /  {rec['focus']:.2f} BU",.82)
         caption(a,x,y+h+34,item['name']+'  '+item['unit']+str(item['stop']),.8)
     return a[::-1]
 
@@ -168,10 +172,11 @@ def shootout(ctx):
                 render.image_settings.color_depth='32'
                 tiles.append((pixels,LIB[key]))
                 records.append(dict(key=key,lens=LIB[key],file=png.name,
+                    box_fraction=cam['ne_box'],clip=cam['ne_status'],
                     position=list(cam.location),focus=cam.data.dof.focus_distance,
                     aperture=cam.data.dof.aperture_fstop if cam.data.dof.use_dof else None))
             if len(tiles)==12:
-                write(tmp,dest/'Contact.png',sheet(tiles))
+                write(tmp,dest/'Contact.png',sheet(tiles,records,s.ne_mode))
         finally:
             if tmp:
                 bpy.data.scenes.remove(tmp)
@@ -248,6 +253,9 @@ class NE_PT_batch(bpy.types.Panel):
             if key in LIB:
                 item=LIB[key]
                 box.operator('ne.queue',text=f"{item['mm']} mm  {item['name']}",icon='X').key=key
+        from . import studio
+        studio.kits(box,s)
+        box.prop(s,'ne_mode',text='')
         box.prop(s,'ne_samples')
         box.label(text='Shared iris shape from slot A')
         box.operator('ne.batch',text='Render 12 + contact sheet').frames=False
