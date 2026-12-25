@@ -2,6 +2,6 @@
 from zipfile import ZipFile, ZIP_DEFLATED
 from pathlib import Path
 
-with ZipFile("NE_Lens_0_2_0.zip","w",ZIP_DEFLATED) as out:
+with ZipFile("NE_Lens_0_3_0.zip","w",ZIP_DEFLATED) as out:
     for name in ("__init__.py","lenses.json","LICENSE"):
         out.write(Path("ne_lens") / name)

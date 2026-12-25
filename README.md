@@ -1,6 +1,6 @@
 # NE Lens · Shot Compare
 
-**Blender add-on · v0.2.0 preview · 66 lens references · offline**
+**Blender add-on · v0.3.0 development preview · 66 lens references · offline**
 
 Compare three camera setups before committing to a shot. Lock the camera to compare framing or move it to hold a subject at the same projected height. Scrub a moving subject, then check when each camera loses the frame.
 
@@ -12,7 +12,7 @@ Cycles renders with matched bounding-box height and approximate wide-open settin
 
 ## First shot
 
-1. Download NE_Lens_0_2_0.zip from Releases or run `python build.py` in the source directory. Use the installer zip directly. Disable older versions first.
+1. Download NE_Lens_0_3_0.zip from Releases or run `python build.py` in the source directory. Use the installer zip directly. Disable older versions first.
 2. In Blender 4.3.2 open Edit → Preferences → Add-ons → Install from Disk, select the installer and enable NE Lens. Open a default cube scene.
 3. Select the cube and press N in the 3D Viewport. Open NE Lens. Use the magnifier to search each slot by name or focal length. The link opens the external source in your browser. Custom mm accepts manual values.
 4. Choose Match subject height at 65% and Create comparison. Click each camera name to switch the active render camera. The first button restores the camera active when this group was created. Each run adds a collection and the panel controls the latest one.
@@ -43,3 +43,9 @@ The example rebuilds the scene in a background process and replaces the three PN
 Contributions should include an exact model variant, public specification link, stop type and test evidence. Keep catalog identifiers stable for saved scenes. Please report issues with Blender version, OS, steps and a minimal shareable scene.
 
 Independent project by Neue Episteme. Inspired by [STAGES Lens Lab](https://github.com/STAGES-AI/lens-lab). No upstream source or assets bundled. Brand names identify equipment only. No manufacturer endorsement. Released under GPL-3.0-only. See [LICENSE](LICENSE).
+
+## Lens Browser
+
+Expand Lens Browser below Shot Compare. Filter by family, type terms such as `Helios 58`, select slot A, B or C and click a result. The list sorts by focal length. Generate a fresh comparison after changing a selection.
+
+Gate defaults to the source camera. Choosing 36 mm, 25 mm or a custom width sets horizontal fit on the three copies. Output aspect ratio determines their vertical framing. These are generic gate widths. No brand-specific sensor calibration or lens coverage check is implied.
