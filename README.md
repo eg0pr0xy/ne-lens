@@ -1,6 +1,6 @@
 # NE Lens · Shot Compare
 
-**Blender add-on · v0.3.0 development preview · 66 lens references · offline**
+**Blender add-on · v0.4.0 development preview · 66 lens references · offline**
 
 Compare three camera setups before committing to a shot. Lock the camera to compare framing or move it to hold a subject at the same projected height. Scrub a moving subject, then check when each camera loses the frame.
 
@@ -10,9 +10,25 @@ Compare three camera setups before committing to a shot. Lock the camera to comp
 
 Cycles renders with matched bounding-box height and approximate wide-open settings. Camera distance changes across the row. The visible perspective differences come from those positions.
 
+## Lens DNA · creative optics
+
+| Clear | Amber | Triangle finish |
+|---|---|---|
+| ![Reference](docs/CLEAR.png) | ![Warm glow and falloff](docs/AMBER.png) | ![Opposite radial distortion](docs/TRI.png) |
+
+All three images use **one** 50 mm Cycles render at f/1.2. Only the image processing changes. The example uses an unrestricted creative aperture. It does not represent a measured lens.
+
+1. Choose Shared f-number or Wide open in Shot Compare. Pick an iris per slot before creating cameras. Clear is round, Amber uses six blades, Oval uses eight blades with a 1.65 aperture ratio and Triangle uses three blades. Render a camera with F12. The iris affects out-of-focus details at render time.
+2. Open **Lens DNA · Still finish**. Choose a finish independently or tune Custom. Strength blends the parameter values toward zero. Click **Develop last render**. Switching cameras does not refresh the global Render Result. Render again when changing cameras or scenes.
+3. In the Image Editor select the new NE image and use Image → Save As before closing Blender. Each pass creates a separate unsaved float image. Remove unused versions to reclaim memory. No animation processing or compositor edits.
+
+The finish applies inverse radial mapping with a small automatic crop, RGB separation, fourth-power corner falloff and a warm highlight glow. Frame checks describe pre-finish geometry. The Oval and Triangle finishes alone cannot change bokeh. The names identify creative recipes, independent of the catalog.
+
+Use opaque single-view stills up to 10 MP with PNG, JPEG, TIFF or single-layer OpenEXR output selected. Processing is synchronous and can consume substantial RAM at 4K. A temporary float EXR transfers the current render using the active scene. The add-on restores the format, color mode, depth and EXR codec afterwards. Run `blender -b --factory-startup --python-exit-code 1 -P tests/optics.py` from the repository root to regenerate the three example PNGs and test processing.
+
 ## First shot
 
-1. Download NE_Lens_0_3_0.zip from Releases or run `python build.py` in the source directory. Use the installer zip directly. Disable older versions first.
+1. Download NE_Lens_0_4_0.zip from Releases or run `python build.py` in the source directory. Use the installer zip directly. Disable older versions first.
 2. In Blender 4.3.2 open Edit → Preferences → Add-ons → Install from Disk, select the installer and enable NE Lens. Open a default cube scene.
 3. Select the cube and press N in the 3D Viewport. Open NE Lens. Use the magnifier to search each slot by name or focal length. The link opens the external source in your browser. Custom mm accepts manual values.
 4. Choose Match subject height at 65% and Create comparison. Click each camera name to switch the active render camera. The first button restores the camera active when this group was created. Each run adds a collection and the panel controls the latest one.
@@ -26,7 +42,7 @@ Open NE Shot Report.json in Blender's Text Editor and Save As to export. New che
 ## Scope
 
 - 16 ARRI Signature, 13 ARRI/ZEISS Master, 15 Ultra, 6 RED Pro, 6 Canon K35 TLS, 5 ZEISS Super Speed Mk III and 5 Soviet references. These are selections. Each record in [lenses.json](ne_lens/lenses.json) links to a manufacturer or rental listing. Vintage sets can vary.
-- Native perspective projection and thin-lens DOF only. Transmission stops are not geometric f-numbers. The proxy uses their numerical values without an exposure adjustment. Shared aperture can exceed physical limits. Equal focal length and f-number produce identical optics. No optical fingerprints, distortion, swirl, coating response, film simulation, mount checks, coverage or minimum focus validation.
+- Camera stage uses native perspective projection and thin-lens DOF. Transmission stops are not geometric f-numbers. The proxy uses their numerical values without an exposure adjustment. Shared aperture can exceed physical limits. No measured lens fingerprints, swirl, coating response, film simulation, mount checks, coverage or minimum focus validation.
 - One active visible mesh and a scene perspective camera. Static cameras use the source sensor settings and clipping planes. Matched mode resets shift, aims at the box center and solves distance using the eight projected corners. Focus stays on the starting plane. No tracking, copied animation, occlusion tests, silhouette detection, instancing or compositor crop support.
 
 ## Development

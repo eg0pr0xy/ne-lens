@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
-bl_info = {'name': 'NE Lens • Shot Compare', 'author': 'Neue Episteme', 'version': (0, 3, 0), 'blender': (4, 3, 0), 'location': 'View3D > Sidebar > NE Lens', 'category': 'Camera'}
+bl_info = {'name': 'NE Lens • Shot Compare', 'author': 'Neue Episteme', 'version': (0, 4, 0), 'blender': (4, 3, 0), 'location': 'View3D > Sidebar > NE Lens', 'category': 'Camera'}
 
 import bpy, json
+from . import optics
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 
@@ -93,6 +94,9 @@ def build(ctx,obj):
             data.dof.use_dof=s.ne_iris!='OFF'
             data.dof.aperture_fstop=item['stop'] if item and s.ne_iris=='PROXY' else s.ne_fstop
             data.dof.focus_distance=hi
+            shape = getattr(s,'ne_shape_'+k)
+            data.dof.aperture_blades, data.dof.aperture_ratio = optics.LOOKS[shape][1:3]
+            cam['ne_shape'] = shape
             cam['ne_iris_mode']=s.ne_iris
             cam["ne_target"]=obj
             cam["ne_frame"]=s.frame_current
@@ -117,6 +121,7 @@ def audit(s,cams,obj):
                 rows.append(dict(frame=f,camera=cam.name,mm=c.data.lens,
                                  sensor_width_mm=c.data.sensor_width, sensor_fit=c.data.sensor_fit,
                                  profile=cam.get('ne_profile'),mode=cam.get('ne_mode'),
+                                 iris_shape=cam.get('ne_shape','CLEAR'),
                                  f_number=c.data.dof.aperture_fstop if c.data.dof.use_dof else None,
                                  focus_bu=c.data.dof.focus_distance,
                                  **measure(s,c,pts)))
@@ -262,6 +267,7 @@ class NE_PT_lens(bpy.types.Panel):
                 row.operator('wm.url_open',text='',icon='URL').url=item['source']
                 box.label(text=label(item))
             else: box.prop(s,'ne_'+k,text='mm')
+            if s.ne_iris != 'OFF': box.prop(s,'ne_shape_'+k)
         col.prop(s,'ne_gate',text='Gate')
         if s.ne_gate == 'CUSTOM':
             col.prop(s,'ne_width')
@@ -284,6 +290,7 @@ class NE_PT_lens(bpy.types.Panel):
 
 classes=(NE_OT_find,NE_OT_compare,NE_OT_switch,NE_OT_audit,NE_PT_lens,NE_PT_browser)
 def register():
+    optics.register()
     for cls in classes: bpy.utils.register_class(cls)
     S=bpy.types.Scene
     for k,n in zip('abc',(24,50,85)):
@@ -309,5 +316,6 @@ def register():
     S.ne_source=bpy.props.PointerProperty(type=bpy.types.Object)
     S.ne_result=bpy.props.StringProperty()
 def unregister():
+    optics.unregister()
     for k in ('gate','width','family','query','slot','id_a','id_b','id_c','mode','iris','fstop','a','b','c','fill','group','source','result'): delattr(bpy.types.Scene,'ne_'+k)
     for cls in reversed(classes): bpy.utils.unregister_class(cls)
