@@ -49,4 +49,4 @@ Run `python3 check.py` with Blender on PATH or set the BLENDER environment varia
 
 When contributing a catalog entry, include the exact variant, stop type and a public specification link. Keep existing identifiers stable for saved scenes. For issue reports include the operating system, Blender version, steps, expected result and a small scene you can share.
 
-Independent project inspired by [STAGES Lens Lab](https://github.com/STAGES-AI/lens-lab). No STAGES code or assets included. No manufacturer endorsement. [GPL-3.0-only](LICENSE) for code. The head scan and textures retain their separate license.
+[GPL-3.0-only](LICENSE) for code. The head scan and textures retain their separate license.
