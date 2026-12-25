@@ -1,6 +1,6 @@
-![NE Lens — Neue Episteme, virtual cinematography](docs/cover.svg)
+[![NE Lens — Neue Episteme, virtual cinematography](docs/cover.svg)](https://eg0pr0xy.github.io/ne-lens/)
 
-**Blender add-on　 /　 1.0.0 RC1**　 ·　 [Download installer ↓](https://github.com/eg0pr0xy/ne-lens/raw/refs/heads/main/docs/download/NE_Lens_1_0_0_rc1.zip)　 ·　 [Install](#install)　 ·　 [Field guide](docs/guide.md)
+**Blender add-on　 /　 1.0.0 RC1**　 ·　 [Live demo ↗](https://eg0pr0xy.github.io/ne-lens/) · [Download installer ↓](https://github.com/eg0pr0xy/ne-lens/raw/refs/heads/main/docs/download/NE_Lens_1_0_0_rc1.zip)　 ·　 [Install](#install)　 ·　 [Field guide](docs/guide.md)
 
 ## What changes when you move the camera?
 
