@@ -105,11 +105,14 @@ def caption(a,x,y,text,color,scale=1):
 def sheet(tiles,records,mode):
     h,w,_=tiles[0][0].shape
     g=12
-    a=np.full((64+3*(h+64),4*(w+g)+g,4),.011,np.float32)
+    paired=mode=='PAIRED'
+    rows,cols=(2,3) if paired else (3,4)
+    a=np.full((64+rows*(h+64),cols*(w+g)+g,4),.011,np.float32)
     a[:,:,3]=1
-    caption(a,14,20,'NE LENS   /   '+('FIXED CAMERA' if mode=='FIXED' else 'MATCH BOX HEIGHT'),.94,3)
+    title={'FIXED':'FIXED CAMERA','MATCH':'MATCH BOX HEIGHT','PAIRED':'01 FIXED    /    02 DOLLY'}
+    caption(a,14,20,'NE LENS   /   '+title[mode],.94,3)
     for n,(data,item) in enumerate(tiles):
-        x,y=g+(n%4)*(w+g),64+(n//4)*(h+64)
+        x,y=g+(n%cols)*(w+g),64+(n//cols)*(h+64)
         a[y:y+h,x:x+w]=data[::-1]
         caption(a,x,y+h+9,f"{n+1:02}  /  {item['mm']} MM",[1,.52,.12],2)
         rec=records[n]
@@ -117,16 +120,19 @@ def sheet(tiles,records,mode):
         size=f"BOX {100*box:.0f} PCT" if box>=0 else 'CLIP'
         caption(a,x+172,y+h+12,f"{size}  /  {rec['focus']:.2f} BU",.82)
         caption(a,x,y+h+34,item['name']+'  '+item['unit']+str(item['stop']),.8)
+    if paired:
+        caption(a,12,len(a)-14,'INFINITE 3D HEAD SCAN / LEE PERRY-SMITH / CC BY 3.0 / VIA THREE.JS',.62)
     return a[::-1]
 
 
-def shootout(ctx):
+def shootout(ctx,paired=False):
     from . import LIB, build
     s=ctx.scene
-    keys=s.ne_queue.split()
-    if len(set(keys))!=12 or len(keys)!=12 or not all(k in LIB for k in keys):
+    keys=[getattr(s,'ne_id_'+k) for k in 'abc']*2 if paired else s.ne_queue.split()
+    if (not paired and (len(set(keys))!=12 or len(keys)!=12)) or not all(k in LIB for k in keys):
         raise ValueError('Pick 12 unique lenses in the browser or reset the set')
-    if not s.camera or not ctx.active_object or ctx.active_object.type!='MESH':
+    subject=s.ne_stage_head if paired else ctx.active_object
+    if not s.camera or not subject or subject.type!='MESH':
         raise ValueError('Select a mesh and set a perspective camera')
     r=s.render
     ratio=r.resolution_y/r.resolution_x
@@ -134,9 +140,10 @@ def shootout(ctx):
         raise ValueError('Use a single view between 4:1 and 2:5')
     dest=folder(s,'shootout')
     tiles,records=[],[]
-    subject=ctx.active_object
-    for start in range(0,12,3):
-        cams=build(ctx,subject,keys[start:start+3])
+    mode='PAIRED' if paired else s.ne_mode
+    for start in range(0,len(keys),3):
+        current=('FIXED' if start==0 else 'MATCH') if paired else mode
+        cams=build(ctx,subject,keys[start:start+3],mode=current)
         group=cams[0].users_collection[0]
         tmp=None
         try:
@@ -166,17 +173,17 @@ def shootout(ctx):
                     bpy.ops.render.render(scene=tmp.name,write_still=True)
                     data=read(path)
                 pixels,settings=optics.process(s,data)
-                png=dest/(key+'.png')
+                png=dest/((f'{current}-{len(tiles)+1}-' if paired else '')+key+'.png')
                 write(tmp,png,pixels)
                 render.image_settings.file_format='OPEN_EXR'
                 render.image_settings.color_depth='32'
                 tiles.append((pixels,LIB[key]))
-                records.append(dict(key=key,lens=LIB[key],file=png.name,
+                records.append(dict(key=key,mode=current,lens=LIB[key],file=png.name,
                     box_fraction=cam['ne_box'],clip=cam['ne_status'],
                     position=list(cam.location),focus=cam.data.dof.focus_distance,
                     aperture=cam.data.dof.aperture_fstop if cam.data.dof.use_dof else None))
-            if len(tiles)==12:
-                write(tmp,dest/'Contact.png',sheet(tiles,records,s.ne_mode))
+            if len(tiles)==len(keys):
+                write(tmp,dest/'Contact.png',sheet(tiles,records,mode))
         finally:
             if tmp:
                 bpy.data.scenes.remove(tmp)
@@ -185,9 +192,9 @@ def shootout(ctx):
                 bpy.data.objects.remove(cam,do_unlink=True)
                 bpy.data.cameras.remove(data)
             bpy.data.collections.remove(group)
-    (dest/'complete.json').write_text(json.dumps(dict(frame=s.frame_current,mode=s.ne_mode,
+    (dest/'complete.json').write_text(json.dumps(dict(frame=s.frame_current,mode=mode,credit=s.get('ne_credits',''),
         finish=s.ne_finish,strength=s.ne_amount,parameters=settings,shots=records),indent=2))
-    if not bpy.app.background:
+    if not bpy.app.background and not paired:
         icons.clear()
         for key in keys:
             icons.load(key,str(dest/(key+'.png')),'IMAGE')
