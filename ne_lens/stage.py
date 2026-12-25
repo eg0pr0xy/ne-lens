@@ -47,9 +47,24 @@ def portrait():
     skin = material('Portrait • skin',(.6,.4,.3),.42)
     tree = skin.node_tree
     bs = tree.nodes.get('Principled BSDF')
+    # Skin: meter-scale subsurface transport and a restrained surface lobe.
+    bs.inputs['Subsurface Weight'].default_value=.19
+    bs.inputs['Subsurface Scale'].default_value=.00135
+    bs.inputs['Subsurface Radius'].default_value=(1.,.44,.24)
+    bs.inputs['Specular IOR Level'].default_value=.28
+    micro=tree.nodes.new('ShaderNodeTexNoise')
+    micro.location=(-840,-610)
+    micro.inputs['Scale'].default_value=235
+    micro.inputs['Detail'].default_value=2.
+    rough=tree.nodes.new('ShaderNodeMapRange')
+    rough.location=(-380,-600)
+    rough.inputs['To Min'].default_value=.38
+    rough.inputs['To Max'].default_value=.58
+    tree.links.new(micro.outputs['Fac'],rough.inputs['Value'])
+    tree.links.new(rough.outputs['Result'],bs.inputs['Roughness'])
     normal = tree.nodes.new('ShaderNodeNormalMap')
     normal.location=(-390,-220)
-    normal.inputs['Strength'].default_value=.46
+    normal.inputs['Strength'].default_value=.68
     tree.links.new(normal.outputs[0],bs.inputs['Normal'])
     for filename,is_normal in [('Map-COL.jpg',False),('Infinite-Level_02_Tangent_SmoothUV.jpg',True)]:
         tex = tree.nodes.new('ShaderNodeTexImage')
@@ -173,10 +188,10 @@ def create(ctx):
         for j in range(2):
             x=(i-6)*.207
             if abs(x)<.41: continue
-            shape('Practical',(x,2.62,1.35+.37*j+.045*math.sin(i*1.6)),(.018,)*3,amber if i%3 else cyan,True)
-    lamp('Softbox',(-.48,-.52,1.93),(0,0,1.45),(1,.75,.55),8,.38)
-    lamp('Rim',(.36,.34,1.81),(0,0,1.44),(.26,.64,1),13,.29)
-    lamp('Fill',(.55,-.56,1.46),(0,0,1.45),(.62,.78,1),1.25,.52)
+            shape('Practical',(x,2.62,1.35+.37*j+.045*math.sin(i*1.6)),(.008,)*3,amber if i%3 else cyan,True)
+    lamp('Softbox',(-.48,-.52,1.93),(0,0,1.45),(1,.75,.55),7,.43)
+    lamp('Rim',(.36,.34,1.81),(0,0,1.44),(.26,.64,1),8,.32)
+    lamp('Fill',(.55,-.56,1.46),(0,0,1.45),(.62,.78,1),1.65,.52)
     lamp('Chart',(.55,.18,1.71),(.414,.65,1.45),(1,.89,.73),1.5,.3)
     data=bpy.data.cameras.new('50 mm • focus pull')
     c=add('NE • Rack focus',data,(0,-1.21,1.438))
@@ -262,6 +277,17 @@ class NE_PT_stage(bpy.types.Panel):
             col.prop(s,'ne_destination')
             col.prop(s,'ne_samples')
             col.operator('ne.stage_proof',text='Render locked + dolly sheet')
+            box=col.box()
+            box.label(text='50 mm  /  f2  /  creative studies')
+            box.prop(s,'ne_cat_eye')
+            box.prop(s,'ne_study_finish',slider=True)
+            box.prop(s,'ne_study_samples')
+            box.operator('ne.pupil')
+            box=col.box()
+            box.label(text='Breathing  /  0.85 to 1.86 m')
+            box.prop(s,'ne_breath')
+            box.operator('ne.breathe')
+            box.label(text='Face restores the original camera')
             col.label(text='Use scene selector to return')
         col.label(text='Scan by Lee Perry-Smith')
         col.operator('wm.url_open',text='CC BY 3.0',icon='URL').url='https://creativecommons.org/licenses/by/3.0/'
