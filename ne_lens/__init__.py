@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-bl_info = {'name': 'NE Lens • Shot Compare', 'author': 'Neue Episteme', 'version': (0, 2, 0), 'blender': (4, 3, 0), 'location': 'View3D > Sidebar > NE Lens', 'category': 'Camera'}
+bl_info = {'name': 'NE Lens • Shot Compare', 'author': 'Neue Episteme', 'version': (0, 3, 0), 'blender': (4, 3, 0), 'location': 'View3D > Sidebar > NE Lens', 'category': 'Camera'}
 
 import bpy, json
 from mathutils import Vector
@@ -58,6 +58,10 @@ def build(ctx,obj):
             made.append(cam)
             for attr in ('sensor_width','sensor_height','sensor_fit','clip_start','clip_end'):
                 setattr(data,attr,getattr(src.data,attr))
+            width = gate_width(s)
+            if width is not None:
+                data.sensor_fit = 'HORIZONTAL'
+                data.sensor_width = width
             data.lens=mm
             cam.name=k.upper()+" • "+(label(item) if item else "%g mm"%mm)
             cam["ne_profile"]=getattr(s,'ne_id_'+k)
@@ -111,6 +115,7 @@ def audit(s,cams,obj):
             for cam in cams:
                 c=cam.evaluated_get(bpy.context.evaluated_depsgraph_get())
                 rows.append(dict(frame=f,camera=cam.name,mm=c.data.lens,
+                                 sensor_width_mm=c.data.sensor_width, sensor_fit=c.data.sensor_fit,
                                  profile=cam.get('ne_profile'),mode=cam.get('ne_mode'),
                                  f_number=c.data.dof.aperture_fstop if c.data.dof.use_dof else None,
                                  focus_bu=c.data.dof.focus_distance,
@@ -189,6 +194,55 @@ class NE_OT_audit(bpy.types.Operator):
         s.ne_result="\n".join(summary+[report.name])
         return {'FINISHED'}
 
+FAMILIES = ["ARRI Signature", "ARRI / ZEISS Master", "ARRI / ZEISS Ultra",
+            "RED Pro", "Canon K35", "ZEISS Super Speed", "Soviet vintage"]
+GATES = [('SOURCE', 'Use source camera', 'Preserve sensor fit and dimensions'),
+         ('36', '36 mm width', 'Horizontal fit'),
+         ('25', '25 mm width', 'Horizontal fit'),
+         ('CUSTOM', 'Custom width', 'Horizontal fit')]
+
+
+def matches(scene):
+    terms = scene.ne_query.casefold().split()
+    return sorted(((key, item) for key, item in LIB.items()
+                   if (scene.ne_family == 'ALL' or key.split('_')[0] == scene.ne_family)
+                   and all(t in label(item).casefold() for t in terms)),
+                  key=lambda pair: pair[1]['mm'])
+
+
+def gate_width(scene):
+    if scene.ne_gate == 'SOURCE':
+        return None
+    if scene.ne_gate == 'CUSTOM':
+        return scene.ne_width
+    return float(scene.ne_gate)
+
+
+class NE_PT_browser(bpy.types.Panel):
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = 'NE Lens'
+    bl_label = 'Lens Browser'
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, ctx):
+        s = ctx.scene
+        layout = self.layout
+        layout.prop(s, 'ne_family', text='')
+        layout.prop(s, 'ne_query', text='', icon='VIEWZOOM')
+        layout.prop(s, 'ne_slot', expand=True)
+        results = matches(s)
+        layout.label(text=f'{len(results)} matches • choose a lens')
+        for key, item in results:
+            row = layout.row(align=True)
+            selected = getattr(s, 'ne_id_' + s.ne_slot) == key
+            row.operator_context = 'EXEC_DEFAULT'
+            op = row.operator('ne.find_lens', text=label(item), depress=selected)
+            op.slot = s.ne_slot
+            op.choice = key
+            row.operator('wm.url_open', text='', icon='URL').url = item['source']
+
+
 class NE_PT_lens(bpy.types.Panel):
     bl_space_type='VIEW_3D'
     bl_region_type='UI'
@@ -208,6 +262,9 @@ class NE_PT_lens(bpy.types.Panel):
                 row.operator('wm.url_open',text='',icon='URL').url=item['source']
                 box.label(text=label(item))
             else: box.prop(s,'ne_'+k,text='mm')
+        col.prop(s,'ne_gate',text='Gate')
+        if s.ne_gate == 'CUSTOM':
+            col.prop(s,'ne_width')
         col.prop(s,'ne_mode',text='')
         if s.ne_mode=='MATCH': col.prop(s,'ne_fill',slider=True)
         col.prop(s,'ne_iris',text='')
@@ -225,7 +282,7 @@ class NE_PT_lens(bpy.types.Panel):
             col.operator("ne.audit_lenses")
             for line in s.ne_result.splitlines(): col.label(text=line)
 
-classes=(NE_OT_find,NE_OT_compare,NE_OT_switch,NE_OT_audit,NE_PT_lens)
+classes=(NE_OT_find,NE_OT_compare,NE_OT_switch,NE_OT_audit,NE_PT_lens,NE_PT_browser)
 def register():
     for cls in classes: bpy.utils.register_class(cls)
     S=bpy.types.Scene
@@ -233,6 +290,12 @@ def register():
         setattr(S,'ne_'+k,bpy.props.FloatProperty(name="mm",default=n,min=1,max=1000,precision=1))
     for k,key in zip('abc',('L0_25','L3_50','L6_85')):
         setattr(S,'ne_id_'+k,bpy.props.EnumProperty(name="Lens",items=OPTIONS,default=key))
+    S.ne_gate = bpy.props.EnumProperty(items=GATES)
+    S.ne_width = bpy.props.FloatProperty(name='Width (mm)', default=36, min=1, max=100)
+    S.ne_family = bpy.props.EnumProperty(items=[('ALL','All families','')] +
+        [(f'L{i}', name, '') for i, name in enumerate(FAMILIES)])
+    S.ne_query = bpy.props.StringProperty(name='Filter lenses')
+    S.ne_slot = bpy.props.EnumProperty(items=[(k, k.upper(), '') for k in 'abc'])
     S.ne_mode=bpy.props.EnumProperty(name='Position',items=[
         ('MATCH','Match subject height','Dolly along optical axis and recenter'),
         ('FIXED','Keep camera position','Keep source position, orientation and shift')])
@@ -246,5 +309,5 @@ def register():
     S.ne_source=bpy.props.PointerProperty(type=bpy.types.Object)
     S.ne_result=bpy.props.StringProperty()
 def unregister():
-    for k in ('id_a','id_b','id_c','mode','iris','fstop','a','b','c','fill','group','source','result'): delattr(bpy.types.Scene,'ne_'+k)
+    for k in ('gate','width','family','query','slot','id_a','id_b','id_c','mode','iris','fstop','a','b','c','fill','group','source','result'): delattr(bpy.types.Scene,'ne_'+k)
     for cls in reversed(classes): bpy.utils.unregister_class(cls)

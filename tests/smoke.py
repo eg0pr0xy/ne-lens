@@ -34,5 +34,22 @@ s.ne_a=31
 assert ne.build(bpy.context,o)[0].data.lens==31
 assert orig.data.lens==50
 assert bpy.ops.ne.find_lens(slot="b",choice="L6_58")=={"FINISHED"} and s.ne_id_b=="L6_58"
+assert len(ne.matches(s)) == 66
+for i, count in enumerate([16,13,15,6,6,5,5]):
+    s.ne_family = f'L{i}'
+    assert len(ne.matches(s)) == count
+s.ne_query = "58 helios"
+assert [key for key, _ in ne.matches(s)] == ["L6_58"]
+s.ne_family = "L3"
+assert ne.matches(s) == []
+s.ne_mode = "MATCH"
+for gate, width in [('25',25),('36',36),('CUSTOM',28.5)]:
+    s.ne_gate = gate
+    s.ne_width = 28.5
+    for cam in ne.build(bpy.context,o):
+        assert cam.data.sensor_width == width
+        assert cam.data.sensor_fit == 'HORIZONTAL'
+        assert abs(ne.measure(s,cam,ne.corners(o))['height']-.65)<.0001
+assert orig.data.sensor_fit == "AUTO"
 ne.unregister()
 print("PASS")
