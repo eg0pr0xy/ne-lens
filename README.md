@@ -1,14 +1,25 @@
 # NE Lens · Shot Compare
 
-**Blender add-on · v0.5.0 development preview · 66 lens references · offline**
+**Blender add-on · v0.6.0 development preview · 66 lens references · offline**
 
 Compare three camera setups before committing to a shot. Lock the camera to compare framing or move it to hold a subject at the same projected height. Scrub a moving subject, then check when each camera loses the frame.
 
-| ARRI Signature Prime 25 mm | RED Pro Prime 50 mm | Jupiter-9 85 mm |
-|---|---|---|
-| ![25 mm](docs/lens25.png) | ![50 mm](docs/lens50.png) | ![85 mm](docs/lens85.png) |
+## One subject, two camera moves
 
-Cycles renders with matched bounding-box height and approximate wide-open settings. Camera distance changes across the row. The visible perspective differences come from those positions.
+![Fixed camera compared with matched box height at 24, 50 and 85 mm](docs/framing.jpg)
+
+**Locked** is the new default. The red pawn stays 8.50 Blender units (BU) down the camera axis. The lens changes the field of view. At 24, 50 and 85 mm its projected box occupies 24%, 51% and 86% of frame height. Perspective stays constant.
+
+**Dolly** changes the camera position to keep the projected box at 65%. Follow the blue pawn in front and the gold ring behind the subject. Their sizes relative to the red pawn change as the camera moves. The projected box encloses eight corners and can be larger than the visible silhouette.
+
+The two rows use a 36 mm horizontal gate, a 16:10 frame, no depth of field and no finish. Under Shot Compare, choose a mode before creating cameras. The A/B button toggles the first two cameras in the viewport and changes the render camera. A/B reads the generated cameras, so regenerate after editing slots. The box percentages are snapshots before post-processing. Older files that relied on the previous default may need Dolly selected again.
+
+## Camera widths and saved sets
+
+The named gates set horizontal sensor width only. Output aspect ratio determines vertical framing. Sources are [ARRI ALEXA 35](https://www.arri.com/resource/blob/296424/812bdde50a7339a6748441a2983a90c9/alexa-35-recording-format-poster-data.pdf) at 27.99 mm, [ALEXA Mini LF](https://www.arri.com/resource/blob/261224/0654da7b1dda042b23b1b6c254c1f8c3/alexa-%20mini-lf-flyer-technical-data-sheet-data.pdf) at 36.70 mm, [RED KOMODO](https://docs.red.com/955-0190_v1.5/955-0196_V1.5%20Rev-A_RED_PS_KOMODO_Operation_Guide/Content/A_TechSpecs/Specs_KOMODO_6K.htm) at 27.03 mm and [V-RAPTOR VV](https://docs.red.com/955-0199/955-0199_V1.3_Rev-B_RED_PS_V-RAPTOR_8K_VV_Operation_Guide/Content/C_TechSpecs/Specs_V-RAPTOR.htm) at 40.96 mm.
+
+Lens Browser includes 32 bundled fixed-position framing references across 66 entries. Lenses of the same focal length share one reference. Use the circle icon to favorite an entry. Modern and Vintage are browsing groups. Under Shootout & Sequences name a selection of 12 and click Save set. Click its name to reload it. Sets and favorites live in the scene and persist when saving the blend file.
+
 
 ## Twelve-camera shootout
 
@@ -16,7 +27,7 @@ Cycles renders with matched bounding-box height and approximate wide-open settin
 
 Select a visible mesh with a perspective camera in the scene. In NE Lens → Shootout & Sequences choose an existing output directory. Reset gives a twelve-lens selection from 12 to 125 mm. To change it, remove entries and tick replacements in Lens Browser. Search and assignment still work independently of the twelve checkboxes.
 
-Choose matched height or fixed position in Shot Compare and set a shared gate. The shootout uses slot A's iris shape for every shot. For an equal-aperture comparison select Shared f-number. The captions identify **catalog** stops. Read complete.json for the actual f-numbers. Choose Clear for a geometry comparison. Click **Render 12 + contact sheet**. Each run creates a fresh folder with twelve PNGs, Contact.png and complete.json. The Lens Browser displays previews from the last successful shootout in this session. Click one to assign it to the selected A/B/C slot. They remain snapshots until you render again.
+Choose matched height or fixed position in Shot Compare and set a shared gate. The shootout uses slot A's iris shape for every shot. For an equal-aperture comparison select Shared f-number. The captions identify **catalog** stops. Read complete.json for the actual f-numbers. Choose Clear for a geometry comparison. Click **Render 12 + contact sheet**. Each run creates a fresh folder with twelve PNGs, Contact.png and complete.json. Select Last shootout in the Lens Browser for previews from the last successful shootout in this session. Click one to assign it to the selected A/B/C slot. They remain snapshots until you render again.
 
 This is a blocking preview operation at 384 pixels per camera across. Render Result may be replaced. Save it first. Preview scenes use the current frame with compositor, sequencer, transparent film, stamps and Cycles denoising disabled. Use a single view, square pixels and a height/width ratio of 0.25–2.5. Extremely close framing can put cameras inside objects. No collision checks.
 
@@ -44,11 +55,11 @@ Use opaque single-view stills up to 10 MP with PNG, JPEG, TIFF or single-layer O
 
 ## First shot
 
-1. Run `python build.py` in the source directory to create NE_Lens_0_5_0.zip. Use the installer zip directly. Disable older versions first.
+1. Run `python build.py` in the source directory to create NE_Lens_0_6_0.zip. Use the installer zip directly. Disable older versions first.
 2. In Blender 4.3.2 open Edit → Preferences → Add-ons → Install from Disk, select the installer and enable NE Lens. Open a default cube scene.
 3. Select the cube and press N in the 3D Viewport. Open NE Lens. Use the magnifier to search each slot by name or focal length. The link opens the external source in your browser. Custom mm accepts manual values.
-4. Choose Match subject height at 65% and Create comparison. Click each camera name to switch the active render camera. The first button restores the camera active when this group was created. Each run adds a collection and the panel controls the latest one.
-5. Restore the original camera and try Keep camera position. This preserves orientation and shift. A long lens may crop the cube. For an even comparison choose Shared f-number. Wide open uses each listed number as an approximation and the fallback for custom lenses.
+4. Choose Dolly at 65% and Create comparison. Click each camera name to switch the active render camera. The first button restores the camera active when this group was created. Each run adds a collection and the panel controls the latest one.
+5. Restore the original camera and try Locked. This preserves orientation and shift. A long lens may crop the cube. For an even comparison choose Shared f-number. Wide open uses each listed number as an approximation and the fallback for custom lenses.
 6. Animate the cube sideways. Set a short frame range and click Check frame range. The check runs synchronously. Long shots or simulations can block the interface. Rerun after edits. Camera markers can switch cameras during playback.
 
 ## Read the data
@@ -67,6 +78,7 @@ Run from the root with a clean Blender configuration.
 
 ```sh
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
+blender -b --factory-startup --python-exit-code 1 -P tests/studio_test.py
 blender -b --factory-startup --python-exit-code 1 -P tests/batch_test.py
 blender -b --factory-startup --python-exit-code 1 -P tests/sequence_test.py
 blender -b --factory-startup --python-exit-code 1 -P tests/example.py

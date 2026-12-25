@@ -1,6 +1,7 @@
 import runpy,os,bpy
 ctx=runpy.run_path('tests/pawn_scene.py')
 s,ne=ctx['s'],ctx['ne']
+s.ne_mode='MATCH'
 bpy.ops.ne.compare_lenses()
 bpy.ops.ne.audit_lenses()
 print(s.ne_result)

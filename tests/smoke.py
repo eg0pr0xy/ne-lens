@@ -11,6 +11,7 @@ o.location.x=5
 o.keyframe_insert('location',frame=49)
 s.frame_set(1)
 orig=s.camera
+s.ne_mode='MATCH'
 assert bpy.ops.ne.compare_lenses()=={'FINISHED'}
 cams=ne.variants(s)
 assert len(cams)==3 and s.camera==orig
