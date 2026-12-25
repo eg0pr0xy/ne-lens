@@ -313,7 +313,7 @@ class NE_OT_stage_proof(bpy.types.Operator):
         old=s.camera
         try:
             s.camera=s.ne_stage_camera
-            path=batch.shootout(ctx,paired=True)
+            path=batch.shootout(ctx,paired=True,stage=True)
             self.report({'INFO'},str(path))
         except (RuntimeError,ValueError,MemoryError,OSError) as exc:
             self.report({'ERROR'},str(exc))

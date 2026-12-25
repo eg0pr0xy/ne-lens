@@ -8,7 +8,7 @@ assert bpy.ops.preferences.addon_install(filepath=str(archive))=={'FINISHED'}
 assert bpy.ops.preferences.addon_enable(module='ne_lens')=={'FINISHED'}
 import ne_lens as ne
 assert Path(ne.__file__).resolve().is_relative_to(Path(os.environ['BLENDER_USER_SCRIPTS']).resolve())
-assert ne.bl_info['version']==(0,9,0)
+assert ne.bl_info['version']==(1,0,0)
 ctx=bpy.context
 s=ctx.scene
 ne.studio.load_previews()

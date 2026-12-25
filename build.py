@@ -11,7 +11,7 @@ SRC=ROOT/'ne_lens'
 def build():
     info=ast.literal_eval(ast.parse((SRC/'__init__.py').read_text('utf-8')).body[0].value)
     version='_'.join(map(str,info['version']))
-    output=ROOT/f'NE_Lens_{version}.zip'
+    output=ROOT/f'NE_Lens_{version}_rc1.zip'
     files=sorted(SRC.glob('*.py'))+[SRC/f for f in ('lenses.json','framing.zip','LICENSE')]
     files.extend(SRC/'stage_assets'/f for f in (
         'LeePerrySmith.glb','Map-COL.jpg','Infinite-Level_02_Tangent_SmoothUV.jpg','CREDITS.md'))

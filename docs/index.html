@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NE Lens — Neue Episteme</title>
+<meta name="description" content="Compare focal lengths and camera positions in Blender. Explore six portrait renders and download NE Lens.">
+<link rel="stylesheet" href="screen.css">
+<header><strong>◉　NEUE EPISTEME</strong><a href="https://github.com/eg0pr0xy/ne-lens">GitHub ↗</a></header>
+<main>
+<section>
+<div>
+<small>Camera tools　/　01</small>
+<h1>NE Lens</h1>
+<p>Choose a lens for your Blender shot. See what changes when you move the camera.</p>
+<a class="cta" href="download/NE_Lens_1_0_0_rc1.zip" download>Download for Blender ↓</a>
+<small>1.0.0 RC1　/　ZIP　/　1.6 MB</small>
+</div>
+<article>
+<div class="line"><small>Portrait study</small><output aria-live="polite">85 mm · Fixed</output></div>
+<div class="frame"><img src="stage.jpg" alt="Studio portrait of a sculpted head with foreground glass and lights behind it"></div>
+<div class="line controls">
+<div role="group" aria-label="Focal length"><button>24 mm</button><button>50 mm</button><button aria-pressed="true">85 mm</button></div>
+<div role="group" aria-label="Camera"><button aria-pressed="true">Fixed</button><button>Dolly</button></div>
+</div>
+<p id="note">The camera stays put. Watch the face grow as you switch from 24 to 85 mm.</p>
+</article>
+</section>
+<section>
+<div><small>02　/　Field test</small><h2>Same height.<br>Different space.</h2>
+<p>Follow the blue pawn. In the lower row, the camera moves back as focal length increases. The red pawn holds its size while the gap between the pieces appears to change.</p>
+<a href="framing.jpg">Full contact sheet ↗</a></div>
+<img class="proof" src="framing.jpg" alt="Three shots from a fixed position above three shots matched to 65 percent box height">
+</section>
+<section>
+<div><small>03　/　Quick start</small><h2>In Blender</h2>
+<a href="https://github.com/eg0pr0xy/ne-lens/blob/main/docs/guide.md">Field guide ↗</a></div>
+<div><p>Remove any older copy. In Preferences → Add-ons → Install from Disk, select the ZIP and enable NE Lens.</p>
+<p>Select a mesh with a perspective camera in your scene. Press N in the 3D Viewport. Open NE Lens, choose three focal lengths, then find Fixed + Dolly in Shootout &amp; Sequences.</p>
+<p>66 lens references. Creative optics are approximations. Tested in Blender 4.3.2 on Linux in background mode. Interactive validation is pending.</p></div>
+</section>
+</main>
+<footer>Portrait · Infinite, 3D Head Scan by Lee Perry-Smith via three.js · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · New shading, lighting and cameras · <a href="https://github.com/eg0pr0xy/ne-lens/blob/main/ne_lens/stage_assets/CREDITS.md">Credits</a></footer>
+<script>
+const groups = document.querySelectorAll('[role=group]');
+const frame = document.querySelector('.frame img');
+const selected = [2,0];
+groups.forEach((group,i) => {
+  const buttons = [...group.children];
+  buttons.forEach((button,j) => {
+    button.setAttribute('aria-pressed',j===selected[i]);
+    button.onclick = () => {
+      selected[i] = j;
+      buttons.forEach(b => b.setAttribute('aria-pressed',b===button));
+      const [lens,dolly] = selected;
+      frame.style.left = -(12+396*lens)/384*100+'%';
+      frame.style.top = -(64+280*dolly)/216*100+'%';
+      document.querySelector('output').value = [24,50,85][lens]+' mm · '+(dolly?'Dolly':'Fixed');
+      document.querySelector('#note').textContent = dolly ?
+        'The camera moves to hold the head at 65% box height. Watch the lights behind it.' :
+        'The camera stays put. Watch the face grow as you switch from 24 to 85 mm.';
+    };
+  });
+});
+</script>
+</html>

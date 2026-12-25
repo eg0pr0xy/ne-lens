@@ -102,7 +102,7 @@ def caption(a,x,y,text,color,scale=1):
         x+=6*scale
 
 
-def sheet(tiles,records,mode):
+def sheet(tiles,records,mode,credit=False):
     h,w,_=tiles[0][0].shape
     g=12
     paired=mode=='PAIRED'
@@ -120,19 +120,19 @@ def sheet(tiles,records,mode):
         size=f"BOX {100*box:.0f} PCT" if box>=0 else 'CLIP'
         caption(a,x+172,y+h+12,f"{size}  /  {rec['focus']:.2f} BU",.82)
         caption(a,x,y+h+34,item['name']+'  '+item['unit']+str(item['stop']),.8)
-    if paired:
+    if credit:
         caption(a,12,len(a)-14,'INFINITE 3D HEAD SCAN / LEE PERRY-SMITH / CC BY 3.0 / VIA THREE.JS',.62)
     return a[::-1]
 
 
-def shootout(ctx,paired=False):
+def shootout(ctx,paired=False,stage=False):
     from .camera import build
     from .catalog import LIB
     s=ctx.scene
     keys=[getattr(s,'ne_id_'+k) for k in 'abc']*2 if paired else s.ne_queue.split()
-    if (not paired and (len(set(keys))!=12 or len(keys)!=12)) or not all(k in LIB for k in keys):
+    if (not paired and (len(set(keys))!=12 or len(keys)!=12)) or not all(k in LIB or (paired and k=='CUSTOM') for k in keys):
         raise ValueError('Pick 12 unique lenses in the browser or reset the set')
-    subject=s.ne_stage_head if paired else ctx.active_object
+    subject=s.ne_stage_head if stage else ctx.active_object
     if not s.camera or not subject or subject.type!='MESH':
         raise ValueError('Select a mesh and set a perspective camera')
     r=s.render
@@ -179,13 +179,15 @@ def shootout(ctx,paired=False):
                 write(tmp,png,pixels)
                 render.image_settings.file_format='OPEN_EXR'
                 render.image_settings.color_depth='32'
-                tiles.append((pixels,LIB[key]))
-                records.append(dict(key=key,mode=current,lens=LIB[key],file=png.name,
+                item=LIB.get(key) or dict(name='Custom',mm=round(cam.data.lens,3),unit='',stop='')
+                tiles.append((pixels,item))
+                records.append(dict(key=key,mode=current,lens=item,file=png.name,
+                    focal_mm=cam.data.lens,sensor_width_mm=cam.data.sensor_width,
                     box_fraction=cam['ne_box'],clip=cam['ne_status'],
                     position=list(cam.location),focus=cam.data.dof.focus_distance,
                     aperture=cam.data.dof.aperture_fstop if cam.data.dof.use_dof else None))
             if len(tiles)==len(keys):
-                write(tmp,dest/'Contact.png',sheet(tiles,records,mode))
+                write(tmp,dest/'Contact.png',sheet(tiles,records,mode,s.get('ne_credits')))
         finally:
             if tmp:
                 bpy.data.scenes.remove(tmp)
@@ -231,11 +233,12 @@ class NE_OT_queue(bpy.types.Operator):
 class NE_OT_batch(bpy.types.Operator):
     bl_idname='ne.batch'
     bl_label='Process images'
+    paired:bpy.props.BoolProperty(default=False)
     frames:bpy.props.BoolProperty(default=False)
 
     def execute(self,ctx):
         try:
-            path=sequence(ctx.scene) if self.frames else shootout(ctx)
+            path=sequence(ctx.scene) if self.frames else shootout(ctx,paired=self.paired)
         except (ValueError,RuntimeError,MemoryError,OSError) as exc:
             self.report({'ERROR'},str(exc))
             return {'CANCELLED'}
@@ -256,6 +259,11 @@ class NE_PT_batch(bpy.types.Panel):
         s,col=ctx.scene,self.layout
         col.prop(s,'ne_destination')
         col.prop(s,'ne_finish',text='Finish')
+        col.prop(s,'ne_samples')
+        col.label(text='Shared iris shape from slot A')
+        box=col.box()
+        box.prop(s,'ne_fill',slider=True)
+        box.operator('ne.batch',text='A / B / C • Fixed + Dolly').paired=True
         box=col.box()
         box.label(text=f'{len(s.ne_queue.split())}/12 • select in Lens Browser')
         row=box.row()
@@ -268,8 +276,6 @@ class NE_PT_batch(bpy.types.Panel):
         from . import studio
         studio.kits(box,s)
         box.prop(s,'ne_mode',text='')
-        box.prop(s,'ne_samples')
-        box.label(text='Shared iris shape from slot A')
         box.operator('ne.batch',text='Render 12 + contact sheet').frames=False
         box=col.box()
         box.prop(s,'ne_input')

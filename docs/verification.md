@@ -1,3 +1,9 @@
+# NE Lens 1.0.0 RC1
+
+All eight background test groups passed on Linux with Blender 4.3.2. The paired export regression checks a custom 24 mm slot and two catalog lenses, camera position, projected height, output files and scene cleanup. Interactive Blender testing and version 5.x remain open.
+
+Across 44 shared entries in [Lens Lab](https://github.com/STAGES-AI/lens-lab/blob/main/lens_lab/library.json) (blob 5f75635), focal length and listed T-stop matched for 16 Signature, 13 Master and 15 Ultra primes. The comparison covers catalog data only. The upstream 1.2.0 manifest requires Blender 5.2, so no side-by-side image test was run.
+
 # NE Lens 0.9.0 • Integration review
 
 The integration branch combines the seven preview changes for one review against main. The starting main commit was `4d1e918`. Each draft base matched the preceding head. Each local source tree matched the corresponding GitHub tree recorded at upload. This is a maintainer review and automated regression run. Independent user acceptance remains open.
