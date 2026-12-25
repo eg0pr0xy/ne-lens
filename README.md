@@ -1,8 +1,21 @@
 # NE Lens · Shot Compare
 
-**Blender add-on · v0.6.0 development preview · 66 lens references · offline**
+**Blender add-on · v0.7.0 development preview · 66 lens references · offline**
 
 Compare three camera setups before committing to a shot. Lock the camera to compare framing or move it to hold a subject at the same projected height. Scrub a moving subject, then check when each camera loses the frame.
+
+## Portrait stage
+
+![Fixed camera and matched portrait framing](docs/stage.jpg)
+
+**Infinite, 3D Head Scan by Lee Perry-Smith, Infinite-Realities.** [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) via [three.js](https://github.com/mrdoob/three.js/tree/f2b6a71bdd088d9da387fcc62802323341099b92/examples/models/gltf/LeePerrySmith). Rendered in a new scene with custom shading and lighting. See [asset credits](ne_lens/stage_assets/CREDITS.md). Retain the credit when sharing renders.
+
+In Object Mode open the 3D Viewport sidebar, then NE Lens → Portrait stage → Create portrait stage. Blender switches to a new scene. Use the scene selector to return. The scan has closed eyes. Use the brow and nose as detail references. The textured red ball is a procedural cloth sample.
+
+With the stage camera selected render frames 1, 32 and 72 using F12. The shortcuts Near, Face and Chart restore the animated camera and jump to those frames. For animation, choose a render path and render frames 1–72 at 24 fps. The 50 mm camera holds f/1.8 while focus moves from the foreground samples (0.85 m) through the face (1.124 m) to the chart (1.86 m). The chart includes a Siemens star, slanted edges and line pairs for relative sharpness comparisons. It is not a calibrated MTF or ISO measurement.
+
+Choose an existing output folder and **Render locked + dolly sheet**. This produces six PNGs, a contact sheet and a metadata file. The top row uses one camera position. The second row adjusts the position to match the projected bounding box of the entire bust. The default 85 mm setup crops the bust. The percentages describe the projected box, including any parts outside the frame. BU denotes axial focus distance. Captions list catalog stops. All six default cameras use a shared f/1.8 for an equal geometric comparison. To repeat with other lenses, pick three catalog entries in A/B/C. The test inherits the gate, iris settings, finish and target height from Shot Compare and Lens DNA. These comparison cameras focus at a fixed point on the scan, independently of the animated stage camera.
+
 
 ## One subject, two camera moves
 
@@ -55,7 +68,7 @@ Use opaque single-view stills up to 10 MP with PNG, JPEG, TIFF or single-layer O
 
 ## First shot
 
-1. Run `python build.py` in the source directory to create NE_Lens_0_6_0.zip. Use the installer zip directly. Disable older versions first.
+1. Run `python build.py` in the source directory to create NE_Lens_0_7_0.zip. Use the installer zip directly. Disable older versions first.
 2. In Blender 4.3.2 open Edit → Preferences → Add-ons → Install from Disk, select the installer and enable NE Lens. Open a default cube scene.
 3. Select the cube and press N in the 3D Viewport. Open NE Lens. Use the magnifier to search each slot by name or focal length. The link opens the external source in your browser. Custom mm accepts manual values.
 4. Choose Dolly at 65% and Create comparison. Click each camera name to switch the active render camera. The first button restores the camera active when this group was created. Each run adds a collection and the panel controls the latest one.
@@ -79,6 +92,7 @@ Run from the root with a clean Blender configuration.
 ```sh
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
 blender -b --factory-startup --python-exit-code 1 -P tests/studio_test.py
+blender -b --factory-startup --python-exit-code 1 -P tests/stage_test.py
 blender -b --factory-startup --python-exit-code 1 -P tests/batch_test.py
 blender -b --factory-startup --python-exit-code 1 -P tests/sequence_test.py
 blender -b --factory-startup --python-exit-code 1 -P tests/example.py
@@ -88,7 +102,7 @@ The example rebuilds the scene in a background process and replaces the three PN
 
 Contributions should include an exact model variant, public specification link, stop type and test evidence. Keep catalog identifiers stable for saved scenes. Please report issues with Blender version, OS, steps and a minimal shareable scene.
 
-Independent project by Neue Episteme. Inspired by [STAGES Lens Lab](https://github.com/STAGES-AI/lens-lab). No upstream source or assets bundled. Brand names identify equipment only. No manufacturer endorsement. Released under GPL-3.0-only. See [LICENSE](LICENSE).
+Independent project by Neue Episteme. Inspired by [STAGES Lens Lab](https://github.com/STAGES-AI/lens-lab). No STAGES source or assets bundled. Brand names identify equipment only. No manufacturer endorsement. Add-on code released under GPL-3.0-only. The portrait scan and maps retain CC BY 3.0. See [LICENSE](LICENSE).
 
 ## Lens Browser
 

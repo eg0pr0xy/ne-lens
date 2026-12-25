@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
-bl_info = {'name': 'NE Lens • Shot Compare', 'author': 'Neue Episteme', 'version': (0, 6, 0), 'blender': (4, 3, 0), 'location': 'View3D > Sidebar > NE Lens', 'category': 'Camera'}
+bl_info = {'name': 'NE Lens • Shot Compare', 'author': 'Neue Episteme', 'version': (0, 7, 0), 'blender': (4, 3, 0), 'location': 'View3D > Sidebar > NE Lens', 'category': 'Camera'}
 
 import bpy, json
-from . import optics, batch, studio
+from . import optics, batch, studio, stage
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 
@@ -34,8 +34,9 @@ def measure(scene,cam,pts):
     return dict(height=t-b,center=[(l+r)/2,(b+t)/2],margin=margin,
                 status="OUT" if margin < 0 else "EDGE" if margin<.05 else "OK")
 
-def build(ctx,obj,profiles=None):
+def build(ctx,obj,profiles=None,mode=None):
     s=ctx.scene
+    mode=mode or s.ne_mode
     if not s.camera or s.camera.data.type!='PERSP' or not obj or obj.type!='MESH':
         raise ValueError("Select a mesh and set a perspective camera")
     if s.render.use_border:
@@ -67,7 +68,7 @@ def build(ctx,obj,profiles=None):
             data.lens=mm
             cam.name=k.upper()+" • "+(label(item) if item else "%g mm"%mm)
             cam["ne_profile"]=key
-            cam["ne_mode"]=s.ne_mode
+            cam["ne_mode"]=mode
             cam.rotation_mode='QUATERNION'
             cam.rotation_quaternion=rot
             lo=max(offsets)+data.clip_start+1e-5
@@ -76,7 +77,7 @@ def build(ctx,obj,profiles=None):
                 cam.location=center+back*d
                 ctx.view_layer.update()
                 return measure(s,cam,pts).get('height',0)
-            if s.ne_mode=='FIXED':
+            if mode=='FIXED':
                 cam.location=src.matrix_world.translation
                 data.shift_x=src.data.shift_x
                 data.shift_y=src.data.shift_y
@@ -94,6 +95,9 @@ def build(ctx,obj,profiles=None):
                     raise ValueError("Cannot match height within clipping range")
             data.dof.use_dof=s.ne_iris!='OFF'
             data.dof.aperture_fstop=item['stop'] if item and s.ne_iris=='PROXY' else s.ne_fstop
+            if obj == s.ne_stage_head:
+                face = obj.matrix_world @ Vector((0,-.086, .067))
+                hi = max(data.clip_start,(cam.location-face).dot(back))
             data.dof.focus_distance=hi
             shape = s.ne_shape_a if profiles else getattr(s,'ne_shape_'+k)
             data.dof.aperture_blades, data.dof.aperture_ratio = optics.LOOKS[shape][1:3]
@@ -272,7 +276,7 @@ class NE_PT_lens(bpy.types.Panel):
     bl_space_type='VIEW_3D'
     bl_region_type='UI'
     bl_category="NE Lens"
-    bl_label="NE LENS    /    06     Shot Compare"
+    bl_label="NE LENS    /    07     Shot Compare"
     def draw(self,ctx):
         s=ctx.scene
         col=self.layout
@@ -323,7 +327,7 @@ class NE_PT_lens(bpy.types.Panel):
             col.operator("ne.audit_lenses")
             for line in s.ne_result.splitlines(): col.label(text=line)
 
-classes=(NE_OT_find,NE_OT_compare,NE_OT_switch,NE_OT_audit,NE_PT_lens,NE_PT_browser)
+classes=(stage.NE_OT_stage,stage.NE_OT_stage_focus,stage.NE_OT_stage_proof,stage.NE_PT_stage,NE_OT_find,NE_OT_compare,NE_OT_switch,NE_OT_audit,NE_PT_lens,NE_PT_browser)
 def register():
     optics.register()
     batch.register()
@@ -334,6 +338,8 @@ def register():
         setattr(S,'ne_'+k,bpy.props.FloatProperty(name="mm",default=n,min=1,max=1000,precision=1))
     for k,key in zip('abc',('L0_25','L3_50','L6_85')):
         setattr(S,'ne_id_'+k,bpy.props.EnumProperty(name="Lens",items=OPTIONS,default=key))
+    S.ne_stage_head=bpy.props.PointerProperty(type=bpy.types.Object)
+    S.ne_stage_camera=bpy.props.PointerProperty(type=bpy.types.Object)
     S.ne_gate = bpy.props.EnumProperty(items=GATES)
     S.ne_width = bpy.props.FloatProperty(name='Width (mm)', default=36, min=1, max=100)
     S.ne_family = bpy.props.EnumProperty(items=[('ALL','All families','')] +
@@ -356,5 +362,5 @@ def unregister():
     studio.unregister()
     batch.unregister()
     optics.unregister()
-    for k in ('gate','width','family','query','slot','id_a','id_b','id_c','mode','iris','fstop','a','b','c','fill','group','source','result'): delattr(bpy.types.Scene,'ne_'+k)
+    for k in ('stage_head','stage_camera','gate','width','family','query','slot','id_a','id_b','id_c','mode','iris','fstop','a','b','c','fill','group','source','result'): delattr(bpy.types.Scene,'ne_'+k)
     for cls in reversed(classes): bpy.utils.unregister_class(cls)
