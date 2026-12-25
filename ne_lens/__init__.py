@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
-bl_info = {'name': 'NE Lens • Shot Compare', 'author': 'Neue Episteme', 'version': (0, 4, 0), 'blender': (4, 3, 0), 'location': 'View3D > Sidebar > NE Lens', 'category': 'Camera'}
+bl_info = {'name': 'NE Lens • Shot Compare', 'author': 'Neue Episteme', 'version': (0, 5, 0), 'blender': (4, 3, 0), 'location': 'View3D > Sidebar > NE Lens', 'category': 'Camera'}
 
 import bpy, json
-from . import optics
+from . import optics, batch
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 
@@ -34,7 +34,7 @@ def measure(scene,cam,pts):
     return dict(height=t-b,center=[(l+r)/2,(b+t)/2],margin=margin,
                 status="OUT" if margin < 0 else "EDGE" if margin<.05 else "OK")
 
-def build(ctx,obj):
+def build(ctx,obj,profiles=None):
     s=ctx.scene
     if not s.camera or s.camera.data.type!='PERSP' or not obj or obj.type!='MESH':
         raise ValueError("Select a mesh and set a perspective camera")
@@ -50,8 +50,9 @@ def build(ctx,obj):
     s.collection.children.link(group)
     made=[]
     try:
-        for k in 'abc':
-            item=selection(s,k)
+        for idx,k in enumerate('abc'):
+            key=profiles[idx] if profiles else getattr(s,'ne_id_'+k)
+            item=LIB.get(key)
             mm=item['mm'] if item else getattr(s,'ne_'+k)
             data=bpy.data.cameras.new("NE %g mm"%mm)
             cam=bpy.data.objects.new(data.name,data)
@@ -65,7 +66,7 @@ def build(ctx,obj):
                 data.sensor_width = width
             data.lens=mm
             cam.name=k.upper()+" • "+(label(item) if item else "%g mm"%mm)
-            cam["ne_profile"]=getattr(s,'ne_id_'+k)
+            cam["ne_profile"]=key
             cam["ne_mode"]=s.ne_mode
             cam.rotation_mode='QUATERNION'
             cam.rotation_quaternion=rot
@@ -94,7 +95,7 @@ def build(ctx,obj):
             data.dof.use_dof=s.ne_iris!='OFF'
             data.dof.aperture_fstop=item['stop'] if item and s.ne_iris=='PROXY' else s.ne_fstop
             data.dof.focus_distance=hi
-            shape = getattr(s,'ne_shape_'+k)
+            shape = s.ne_shape_a if profiles else getattr(s,'ne_shape_'+k)
             data.dof.aperture_blades, data.dof.aperture_ratio = optics.LOOKS[shape][1:3]
             cam['ne_shape'] = shape
             cam['ne_iris_mode']=s.ne_iris
@@ -238,8 +239,21 @@ class NE_PT_browser(bpy.types.Panel):
         layout.prop(s, 'ne_slot', expand=True)
         results = matches(s)
         layout.label(text=f'{len(results)} matches • choose a lens')
+        if batch.icons:
+            layout.label(text='Last shootout • session previews')
+            grid=layout.grid_flow(columns=2,even_columns=True)
+            for key,item in results:
+                if key in batch.icons:
+                    card=grid.box()
+                    card.template_icon(icon_value=batch.icons[key].icon_id,scale=5)
+                    card.operator_context='EXEC_DEFAULT'
+                    op=card.operator('ne.find_lens',text=str(item['mm'])+' mm')
+                    op.choice=key
+                    op.slot=s.ne_slot
         for key, item in results:
             row = layout.row(align=True)
+            queued=key in s.ne_queue.split()
+            row.operator('ne.queue',text='',icon='CHECKBOX_HLT' if queued else 'CHECKBOX_DEHLT').key=key
             selected = getattr(s, 'ne_id_' + s.ne_slot) == key
             row.operator_context = 'EXEC_DEFAULT'
             op = row.operator('ne.find_lens', text=label(item), depress=selected)
@@ -291,6 +305,7 @@ class NE_PT_lens(bpy.types.Panel):
 classes=(NE_OT_find,NE_OT_compare,NE_OT_switch,NE_OT_audit,NE_PT_lens,NE_PT_browser)
 def register():
     optics.register()
+    batch.register()
     for cls in classes: bpy.utils.register_class(cls)
     S=bpy.types.Scene
     for k,n in zip('abc',(24,50,85)):
@@ -316,6 +331,7 @@ def register():
     S.ne_source=bpy.props.PointerProperty(type=bpy.types.Object)
     S.ne_result=bpy.props.StringProperty()
 def unregister():
+    batch.unregister()
     optics.unregister()
     for k in ('gate','width','family','query','slot','id_a','id_b','id_c','mode','iris','fstop','a','b','c','fill','group','source','result'): delattr(bpy.types.Scene,'ne_'+k)
     for cls in reversed(classes): bpy.utils.unregister_class(cls)

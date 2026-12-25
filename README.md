@@ -1,6 +1,6 @@
 # NE Lens · Shot Compare
 
-**Blender add-on · v0.4.0 development preview · 66 lens references · offline**
+**Blender add-on · v0.5.0 development preview · 66 lens references · offline**
 
 Compare three camera setups before committing to a shot. Lock the camera to compare framing or move it to hold a subject at the same projected height. Scrub a moving subject, then check when each camera loses the frame.
 
@@ -9,6 +9,22 @@ Compare three camera setups before committing to a shot. Lock the camera to comp
 | ![25 mm](docs/lens25.png) | ![50 mm](docs/lens50.png) | ![85 mm](docs/lens85.png) |
 
 Cycles renders with matched bounding-box height and approximate wide-open settings. Camera distance changes across the row. The visible perspective differences come from those positions.
+
+## Twelve-camera shootout
+
+![Same subject framed at twelve focal lengths](docs/shootout.jpg)
+
+Select a visible mesh with a perspective camera in the scene. In NE Lens → Shootout & Sequences choose an existing output directory. Reset gives a twelve-lens selection from 12 to 125 mm. To change it, remove entries and tick replacements in Lens Browser. Search and assignment still work independently of the twelve checkboxes.
+
+Choose matched height or fixed position in Shot Compare and set a shared gate. The shootout uses slot A's iris shape for every shot. For an equal-aperture comparison select Shared f-number. The captions identify **catalog** stops. Read complete.json for the actual f-numbers. Choose Clear for a geometry comparison. Click **Render 12 + contact sheet**. Each run creates a fresh folder with twelve PNGs, Contact.png and complete.json. The Lens Browser displays previews from the last successful shootout in this session. Click one to assign it to the selected A/B/C slot. They remain snapshots until you render again.
+
+This is a blocking preview operation at 384 pixels per camera across. Render Result may be replaced. Save it first. Preview scenes use the current frame with compositor, sequencer, transparent film, stamps and Cycles denoising disabled. Use a single view, square pixels and a height/width ratio of 0.25–2.5. Extremely close framing can put cameras inside objects. No collision checks.
+
+## Develop a sequence
+
+Set Frames to a directory containing a single contiguous numbered sequence such as shot_0001.exr through shot_0024.exr. Choose Output and a finish. Use Lens DNA to set strength or Custom parameters. Click **Develop sequence to EXR**. Input frames must be opaque, equally sized PNG or single-layer EXR stills up to 10 MP. A fresh subfolder holds half-float scene-linear EXRs with the original frame numbers. PNG uses Blender's default input interpretation. Prefer linear EXR for highlight effects. A complete.json file marks success. A failed operation may leave partial files in its own folder.
+
+Three creative starting points add tangential blur, radial edge softness and horizontal blue streaks. These are deterministic screen-space effects. They have no depth or motion information and can soften in-focus edges. The Helios and Petzval labels indicate artistic references only. Render the iris in Blender for real depth-dependent blur. Processing is synchronous and memory intensive. Test a short proxy range first. Video encoding and audio are outside the add-on.
 
 ## Lens DNA · creative optics
 
@@ -20,7 +36,7 @@ All three images use **one** 50 mm Cycles render at f/1.2. Only the image proces
 
 1. Choose Shared f-number or Wide open in Shot Compare. Pick an iris per slot before creating cameras. Clear is round, Amber uses six blades, Oval uses eight blades with a 1.65 aperture ratio and Triangle uses three blades. Render a camera with F12. The iris affects out-of-focus details at render time.
 2. Open **Lens DNA · Still finish**. Choose a finish independently or tune Custom. Strength blends the parameter values toward zero. Click **Develop last render**. Switching cameras does not refresh the global Render Result. Render again when changing cameras or scenes.
-3. In the Image Editor select the new NE image and use Image → Save As before closing Blender. Each pass creates a separate unsaved float image. Remove unused versions to reclaim memory. No animation processing or compositor edits.
+3. In the Image Editor select the new NE image and use Image → Save As before closing Blender. Each pass creates a separate unsaved float image. Remove unused versions to reclaim memory. For multiple frames use the separate sequence action.
 
 The finish applies inverse radial mapping with a small automatic crop, RGB separation, fourth-power corner falloff and a warm highlight glow. Frame checks describe pre-finish geometry. The Oval and Triangle finishes alone cannot change bokeh. The names identify creative recipes, independent of the catalog.
 
@@ -28,7 +44,7 @@ Use opaque single-view stills up to 10 MP with PNG, JPEG, TIFF or single-layer O
 
 ## First shot
 
-1. Download NE_Lens_0_4_0.zip from Releases or run `python build.py` in the source directory. Use the installer zip directly. Disable older versions first.
+1. Run `python build.py` in the source directory to create NE_Lens_0_5_0.zip. Use the installer zip directly. Disable older versions first.
 2. In Blender 4.3.2 open Edit → Preferences → Add-ons → Install from Disk, select the installer and enable NE Lens. Open a default cube scene.
 3. Select the cube and press N in the 3D Viewport. Open NE Lens. Use the magnifier to search each slot by name or focal length. The link opens the external source in your browser. Custom mm accepts manual values.
 4. Choose Match subject height at 65% and Create comparison. Click each camera name to switch the active render camera. The first button restores the camera active when this group was created. Each run adds a collection and the panel controls the latest one.
@@ -51,6 +67,8 @@ Run from the root with a clean Blender configuration.
 
 ```sh
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
+blender -b --factory-startup --python-exit-code 1 -P tests/batch_test.py
+blender -b --factory-startup --python-exit-code 1 -P tests/sequence_test.py
 blender -b --factory-startup --python-exit-code 1 -P tests/example.py
 ```
 

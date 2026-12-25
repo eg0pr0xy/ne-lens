@@ -11,6 +11,9 @@ LOOKS = {
     'AMBER': ('Vintage • Amber', 6, 1., .055, .004, 1.65, .26),
     'OVAL': ('Vintage • Oval', 8, 1.65, .025, .003, 1.15, .16),
     'TRI': ('Vintage • Triangle', 3, 1., -.045, .006, 2.1, .10),
+    'SPIN': ('Helios study • Tangential', 8, 1., .01, .001, 1.1, .06),
+    'FIELD': ('Petzval study • Soft edge', 10, 1., -.015, .001, 1.45, .05),
+    'BLUE': ('Anamorphic • Blue streak', 8, 1.8, .012, .001, .6, .04),
 }
 OPTIONS = [(k, v[0], 'Creative preset', i) for i,(k,v) in enumerate(LOOKS.items())]
 
@@ -89,6 +92,62 @@ def render_pixels(scene):
         fmt.file_format, fmt.color_mode, fmt.color_depth, fmt.exr_codec = original
 
 
+def field_filter(src, swirl, softness, streak):
+    """Approximate off-axis spread on linear RGB. No Z pass is inferred."""
+    h, w = src.shape[:2]
+    out = src.copy()
+    if swirl or softness:
+        cx, cy = (w-1)/2, (h-1)/2
+        x = np.arange(w, dtype=np.float32)[None, :]
+        X = (x-cx)/max(1, float(np.hypot(cx, cy)))
+        for start in range(0, h, 48):
+            y = np.arange(start, min(start+48, h), dtype=np.float32)[:, None]
+            Y = (y-cy)/max(1, float(np.hypot(cx, cy)))
+            r2 = X*X+Y*Y
+            accum = np.zeros((len(y), w, 3), np.float32)
+            for n in range(24):
+                angle = n*2.39996323
+                radius = np.sqrt((n+.5)/24)*min(h,w)*.027
+                a,b = np.cos(angle)*radius, np.sin(angle)*radius
+                u = x + r2*(softness*a - swirl*Y*a)
+                v = y + r2*(softness*b + swirl*X*a)
+                if swirl:
+                    u += r2*swirl*.21*X*b
+                    v += r2*swirl*.21*Y*b
+                u = np.clip(u,0,w-1)
+                v = np.clip(v,0,h-1)
+                i,j = u.astype(np.int32),v.astype(np.int32)
+                ii,jj = np.minimum(i+1,w-1),np.minimum(j+1,h-1)
+                dx,dy = (u-i)[...,None],(v-j)[...,None]
+                accum += ((1-dy)*((1-dx)*src[j,i,:3]+dx*src[j,ii,:3]) +
+                          dy*((1-dx)*src[jj,i,:3]+dx*src[jj,ii,:3]))
+            out[start:start+48,:,:3] = accum/24
+    if streak:
+        peak = src[:,:,:3].max(axis=2)
+        light = np.maximum(0,peak - np.maximum(.82,blur(peak,max(2,h//45),0)*1.45))
+        line = sum(blur(light,max(1,round(w*r)),1) for r in (.025,.08,.19))
+        line = blur(line,max(1,h//650),0)
+        for c, tint in enumerate((.18,.54,1.)):
+            out[:,:,c] += line*streak*tint
+    return out
+
+
+def process(s, pixels):
+    key = s.ne_finish
+    if key == 'CUSTOM':
+        values = (s.ne_radial,s.ne_fringe,s.ne_edge,s.ne_glow,
+                  s.ne_swirl,s.ne_soft,s.ne_streak)
+    else:
+        values = LOOKS[key][3:] + {
+            'SPIN': (1.,0.,0.), 'FIELD': (0.,.85,0.), 'BLUE': (0.,0.,.9)
+        }.get(key,(0.,0.,0.))
+    params = [v*s.ne_amount for v in values]
+    result = develop(pixels,*params[:4])
+    if any(params[4:]):
+        result = field_filter(result,*params[4:])
+    return result, values
+
+
 class NE_OT_develop(bpy.types.Operator):
     bl_idname = 'ne.develop'
     bl_label = 'Develop last render'
@@ -97,9 +156,8 @@ class NE_OT_develop(bpy.types.Operator):
     def execute(self,ctx):
         s = ctx.scene
         key = s.ne_finish
-        settings = (s.ne_radial,s.ne_fringe,s.ne_edge,s.ne_glow) if key == 'CUSTOM' else LOOKS[key][3:]
         try:
-            rgba = develop(render_pixels(s),*(v*s.ne_amount for v in settings))
+            rgba, settings = process(s,render_pixels(s))
         except (ValueError,RuntimeError,MemoryError,OSError) as exc:
             self.report({'ERROR'},str(exc))
             return {'CANCELLED'}
@@ -128,7 +186,7 @@ class NE_PT_finish(bpy.types.Panel):
         col.label(text='Creative • opaque F12 stills')
         col.prop(s,'ne_finish',text='')
         if s.ne_finish == 'CUSTOM':
-            for key in ('radial','fringe','edge','glow'):
+            for key in ('radial','fringe','edge','glow','swirl','soft','streak'):
                 col.prop(s,'ne_'+key)
         col.prop(s,'ne_amount',slider=True)
         col.operator('ne.develop')
@@ -147,6 +205,8 @@ def register():
     S.ne_fringe = bpy.props.FloatProperty(name='RGB separation',min=0,max=.015,precision=4)
     S.ne_edge = bpy.props.FloatProperty(name='Corner loss (EV)',min=0,max=4)
     S.ne_glow = bpy.props.FloatProperty(name='Warm glow',min=0,max=1)
+    for key, name in [('swirl','Tangential spread'),('soft','Edge softness'),('streak','Blue streak')]:
+        setattr(S,'ne_'+key,bpy.props.FloatProperty(name=name,min=0,max=1))
     S.ne_output = bpy.props.StringProperty(options={'SKIP_SAVE'})
     for cls in (NE_OT_develop,NE_PT_finish):
         bpy.utils.register_class(cls)
@@ -155,5 +215,5 @@ def register():
 def unregister():
     for cls in (NE_PT_finish,NE_OT_develop):
         bpy.utils.unregister_class(cls)
-    for k in ('shape_a','shape_b','shape_c','finish','amount','radial','fringe','edge','glow','output'):
+    for k in ('shape_a','shape_b','shape_c','finish','amount','radial','fringe','edge','glow','swirl','soft','streak','output'):
         delattr(bpy.types.Scene,'ne_'+k)
