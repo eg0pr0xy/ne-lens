@@ -1,8 +1,29 @@
 # NE Lens · Shot Compare
 
-**Blender add-on · v0.7.0 development preview · 66 lens references · offline**
+**Blender add-on · v0.8.0 development preview · 66 lens references · offline**
 
 Compare three camera setups before committing to a shot. Lock the camera to compare framing or move it to hold a subject at the same projected height. Scrub a moving subject, then check when each camera loses the frame.
+
+## 0.8 • Controlled 50 mm studies
+
+![Three creative 50 mm studies](docs/studies.jpg)
+
+In a fresh portrait stage, choose an output directory and **Render three 50 mm studies**. This dedicated comparison uses a fixed stage pose, 36 mm horizontal gate, 640 × 360 frame, focus at 1.124 m and geometric f/2. The scene lighting stays the same across all three shots. The test bypasses A/B/C slot settings. Save Render Result first. The operation runs synchronously in Cycles and can take several minutes.
+
+The catalog names are references only. The following values are artistic choices. No lens specimens or manufacturer response curves were measured. The three recipes apply only to this comparison. Selecting these brands in the general catalog still uses the geometry workflow.
+
+| Study | Reference | Iris blades | Secondary stop offset | Radial coefficient |
+|---|---|---:|---:|---:|
+| Clean | ARRI / ZEISS Master Prime | 11 | none | −0.003 |
+| Facet | RED Pro Prime | 6 | 18 mm | 0.012 |
+| Vintage | Canon K35 TLS | 8 | 37 mm | 0.039 |
+
+Cycles computes defocus from scene depth. A temporary black annulus in front of the virtual pupil intercepts off-axis camera rays. Its effect on the blue highlights near the frame edge comes with light loss. Disable **Off-axis pupil clipping** and repeat to isolate the stop within one recipe. Blades remain unchanged. This two-aperture approximation omits refractive lens elements.
+
+**Creative finish** scales radial distortion, chromatic separation, corner shading and warm glow. At zero you see only the Cycles render. Positive displacement can introduce a small crop. Each run produces linear pupil-only EXRs, finished PNGs, a comparison sheet and complete.json. For a stable comparison use 128 samples or more. The sample sheet used 144. The portrait uses millimeter-scale subsurface scattering, micro-roughness and a revised key and rim balance. Existing scenes retain their materials.
+
+**Bake new breathing camera** creates a separate camera that copies the focus distances at each frame of the original 72-frame stage. It holds the source pose at bake time. The focal length varies linearly with reciprocal distance between 0.85 m and 1.86 m and clamps outside that range. The default +4% moves from 52 mm to 50 mm. The near change can be set between −12% and +12%. This is a user-defined demonstration curve. Use Face to switch back to the original 50 mm camera. The still comparison and the breathing animation are separate experiments.
+
 
 ## Portrait stage
 
@@ -68,7 +89,7 @@ Use opaque single-view stills up to 10 MP with PNG, JPEG, TIFF or single-layer O
 
 ## First shot
 
-1. Run `python build.py` in the source directory to create NE_Lens_0_7_0.zip. Use the installer zip directly. Disable older versions first.
+1. Run `python build.py` in the source directory to create NE_Lens_0_8_0.zip. Use the installer zip directly. Disable older versions first.
 2. In Blender 4.3.2 open Edit → Preferences → Add-ons → Install from Disk, select the installer and enable NE Lens. Open a default cube scene.
 3. Select the cube and press N in the 3D Viewport. Open NE Lens. Use the magnifier to search each slot by name or focal length. The link opens the external source in your browser. Custom mm accepts manual values.
 4. Choose Dolly at 65% and Create comparison. Click each camera name to switch the active render camera. The first button restores the camera active when this group was created. Each run adds a collection and the panel controls the latest one.
@@ -93,6 +114,7 @@ Run from the root with a clean Blender configuration.
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
 blender -b --factory-startup --python-exit-code 1 -P tests/studio_test.py
 blender -b --factory-startup --python-exit-code 1 -P tests/stage_test.py
+blender -b --factory-startup --python-exit-code 1 -P tests/pupil_test.py
 blender -b --factory-startup --python-exit-code 1 -P tests/batch_test.py
 blender -b --factory-startup --python-exit-code 1 -P tests/sequence_test.py
 blender -b --factory-startup --python-exit-code 1 -P tests/example.py

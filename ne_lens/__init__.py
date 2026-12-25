@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
-bl_info = {'name': 'NE Lens • Shot Compare', 'author': 'Neue Episteme', 'version': (0, 7, 0), 'blender': (4, 3, 0), 'location': 'View3D > Sidebar > NE Lens', 'category': 'Camera'}
+bl_info = {'name': 'NE Lens • Shot Compare', 'author': 'Neue Episteme', 'version': (0, 8, 0), 'blender': (4, 3, 0), 'location': 'View3D > Sidebar > NE Lens', 'category': 'Camera'}
 
 import bpy, json
-from . import optics, batch, studio, stage
+from . import optics, batch, studio, stage, pupil
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 
@@ -276,7 +276,7 @@ class NE_PT_lens(bpy.types.Panel):
     bl_space_type='VIEW_3D'
     bl_region_type='UI'
     bl_category="NE Lens"
-    bl_label="NE LENS    /    07     Shot Compare"
+    bl_label="NE LENS    /    08     Shot Compare"
     def draw(self,ctx):
         s=ctx.scene
         col=self.layout
@@ -327,7 +327,7 @@ class NE_PT_lens(bpy.types.Panel):
             col.operator("ne.audit_lenses")
             for line in s.ne_result.splitlines(): col.label(text=line)
 
-classes=(stage.NE_OT_stage,stage.NE_OT_stage_focus,stage.NE_OT_stage_proof,stage.NE_PT_stage,NE_OT_find,NE_OT_compare,NE_OT_switch,NE_OT_audit,NE_PT_lens,NE_PT_browser)
+classes=(pupil.NE_OT_breathe,pupil.NE_OT_pupil,stage.NE_OT_stage,stage.NE_OT_stage_focus,stage.NE_OT_stage_proof,stage.NE_PT_stage,NE_OT_find,NE_OT_compare,NE_OT_switch,NE_OT_audit,NE_PT_lens,NE_PT_browser)
 def register():
     optics.register()
     batch.register()
@@ -338,6 +338,10 @@ def register():
         setattr(S,'ne_'+k,bpy.props.FloatProperty(name="mm",default=n,min=1,max=1000,precision=1))
     for k,key in zip('abc',('L0_25','L3_50','L6_85')):
         setattr(S,'ne_id_'+k,bpy.props.EnumProperty(name="Lens",items=OPTIONS,default=key))
+    S.ne_breath=bpy.props.FloatProperty(name='Near change %',min=-12,max=12,default=4)
+    S.ne_cat_eye=bpy.props.BoolProperty(name='Off-axis pupil clipping',default=True)
+    S.ne_study_finish=bpy.props.FloatProperty(name='Creative finish',min=0,max=1,default=1)
+    S.ne_study_samples=bpy.props.IntProperty(name='Study samples',default=32,min=1,max=512)
     S.ne_stage_head=bpy.props.PointerProperty(type=bpy.types.Object)
     S.ne_stage_camera=bpy.props.PointerProperty(type=bpy.types.Object)
     S.ne_gate = bpy.props.EnumProperty(items=GATES)
@@ -362,5 +366,5 @@ def unregister():
     studio.unregister()
     batch.unregister()
     optics.unregister()
-    for k in ('stage_head','stage_camera','gate','width','family','query','slot','id_a','id_b','id_c','mode','iris','fstop','a','b','c','fill','group','source','result'): delattr(bpy.types.Scene,'ne_'+k)
+    for k in ('breath','cat_eye','study_finish','study_samples','stage_head','stage_camera','gate','width','family','query','slot','id_a','id_b','id_c','mode','iris','fstop','a','b','c','fill','group','source','result'): delattr(bpy.types.Scene,'ne_'+k)
     for cls in reversed(classes): bpy.utils.unregister_class(cls)
