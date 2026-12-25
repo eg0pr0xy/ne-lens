@@ -66,7 +66,8 @@ def remove_stop(obj):
 
 def render_studies(ctx):
     """Render the stage once per pupil. Never link the stop into the working scene."""
-    from . import batch, optics, LIB
+    from . import batch, optics
+    from .catalog import LIB
     s=ctx.scene
     original=s.ne_stage_camera
     if not original or original.name not in s.objects or not s.ne_stage_head:
@@ -86,6 +87,7 @@ def render_studies(ctx):
         r.use_compositing=r.use_sequencer=r.use_stamp=r.use_border=False
         r.film_transparent=False
         r.resolution_percentage=100
+        r.use_file_extension=True
         r.resolution_x,r.resolution_y=640,360
         r.pixel_aspect_x=r.pixel_aspect_y=1
         scene.cycles.use_denoising=False

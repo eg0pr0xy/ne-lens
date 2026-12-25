@@ -261,6 +261,8 @@ class NE_PT_stage(bpy.types.Panel):
     bl_region_type='UI'
     bl_category='NE Lens'
     bl_label='Portrait stage'
+    bl_order=3
+    bl_options={'DEFAULT_CLOSED'}
 
     def draw(self,ctx):
         col=self.layout

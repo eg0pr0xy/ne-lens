@@ -179,7 +179,9 @@ class NE_PT_finish(bpy.types.Panel):
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
     bl_category = 'NE Lens'
-    bl_label = 'Lens DNA • Still finish'
+    bl_label='Lens DNA • Still finish'
+    bl_order=5
+    bl_options={'DEFAULT_CLOSED'}
 
     def draw(self,ctx):
         col,s = self.layout,ctx.scene

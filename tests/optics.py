@@ -44,7 +44,7 @@ for key in ('CLEAR','AMBER','OVAL','TRI','CUSTOM'):
     print('DIFF',key,diff)
     assert diff==0 if key in ('CLEAR','CUSTOM') else diff>.005
     if key in ('CLEAR','AMBER','TRI'):
-        im.save_render(os.path.abspath('docs/'+key+'.png'),scene=s)
+        im.save_render(os.path.join(os.getenv('NE_TEST_OUTPUT',os.path.abspath('docs')),key+'.png'),scene=s)
 assert len(bpy.data.scenes)==count and np.array_equal(before,optics.render_pixels(s))
 assert original==(fmt.file_format,fmt.color_mode,fmt.color_depth,fmt.exr_codec)
 s.cycles.samples=8

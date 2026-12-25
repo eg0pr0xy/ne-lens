@@ -126,7 +126,8 @@ def sheet(tiles,records,mode):
 
 
 def shootout(ctx,paired=False):
-    from . import LIB, build
+    from .camera import build
+    from .catalog import LIB
     s=ctx.scene
     keys=[getattr(s,'ne_id_'+k) for k in 'abc']*2 if paired else s.ne_queue.split()
     if (not paired and (len(set(keys))!=12 or len(keys)!=12)) or not all(k in LIB for k in keys):
@@ -136,8 +137,8 @@ def shootout(ctx,paired=False):
         raise ValueError('Select a mesh and set a perspective camera')
     r=s.render
     ratio=r.resolution_y/r.resolution_x
-    if not .25<=ratio<=2.5 or r.use_multiview:
-        raise ValueError('Use a single view between 4:1 and 2:5')
+    if not .25<=ratio<=2.5 or r.use_multiview or r.pixel_aspect_x!=r.pixel_aspect_y:
+        raise ValueError('Use square pixels and a single view between 4:1 and 2:5')
     dest=folder(s,'shootout')
     tiles,records=[],[]
     mode='PAIRED' if paired else s.ne_mode
@@ -154,6 +155,7 @@ def shootout(ctx,paired=False):
             render.use_compositing=False
             render.use_sequencer=False
             render.use_stamp=False
+            render.use_file_extension=True
             render.film_transparent=False
             render.resolution_percentage=100
             render.resolution_x=384
@@ -195,6 +197,7 @@ def shootout(ctx,paired=False):
     (dest/'complete.json').write_text(json.dumps(dict(frame=s.frame_current,mode=mode,credit=s.get('ne_credits',''),
         finish=s.ne_finish,strength=s.ne_amount,parameters=settings,shots=records),indent=2))
     if not bpy.app.background and not paired:
+        s.ne_page=1
         icons.clear()
         for key in keys:
             icons.load(key,str(dest/(key+'.png')),'IMAGE')
@@ -245,9 +248,11 @@ class NE_PT_batch(bpy.types.Panel):
     bl_region_type='UI'
     bl_category='NE Lens'
     bl_label='Shootout & Sequences'
+    bl_order=4
+    bl_options={'DEFAULT_CLOSED'}
 
     def draw(self,ctx):
-        from . import LIB
+        from .catalog import LIB
         s,col=ctx.scene,self.layout
         col.prop(s,'ne_destination')
         col.prop(s,'ne_finish',text='Finish')

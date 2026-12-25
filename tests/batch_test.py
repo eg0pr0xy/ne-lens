@@ -4,6 +4,7 @@ import runpy,os,bpy
 s=runpy.run_path('tests/pawn_scene.py')['s']
 from ne_lens import batch
 s.ne_destination=tempfile.mkdtemp(prefix='ne-qa-')
+s.render.use_file_extension=False
 s.ne_samples=int(os.getenv('NE_TEST_SAMPLES','12'))
 s.render.resolution_y=350
 s.ne_finish='CLEAR'

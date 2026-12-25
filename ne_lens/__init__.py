@@ -1,142 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
-bl_info = {'name': 'NE Lens • Shot Compare', 'author': 'Neue Episteme', 'version': (0, 8, 0), 'blender': (4, 3, 0), 'location': 'View3D > Sidebar > NE Lens', 'category': 'Camera'}
+bl_info = {'name': 'NE Lens • Shot Compare', 'author': 'Neue Episteme', 'version': (0, 9, 0), 'blender': (4, 3, 0), 'location': 'View3D > Sidebar > NE Lens', 'category': 'Camera'}
 
 import bpy, json
 from . import optics, batch, studio, stage, pupil
-from mathutils import Vector
-from bpy_extras.object_utils import world_to_camera_view
-
-from pathlib import Path
-LIB=json.loads(Path(__file__).with_name("lenses.json").read_text(encoding="utf8"))
-
-def label(item):
-    return "{name} {mm} mm {unit}{stop:g}".format(**item)
-
-OPTIONS=[("CUSTOM","Custom mm","Manual focal length",0)]
-for key,item in LIB.items():
-    i,f=key[1:].split('_')
-    OPTIONS.append((key,label(item),item['evidence']+" reference",10000*(int(i)+1)+int(f)))
-
-def selection(scene,k):
-    return LIB.get(getattr(scene,'ne_id_'+k))
-
-def corners(obj):
-    o=obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
-    return [o.matrix_world @ Vector(v) for v in o.bound_box]
-
-def measure(scene,cam,pts):
-    p=[world_to_camera_view(scene,cam,v) for v in pts]
-    if min(v.z for v in p)<=cam.data.clip_start or max(v.z for v in p)>=cam.data.clip_end:
-        return dict(status="DEPTH")
-    l,r=min(v.x for v in p),max(v.x for v in p)
-    b,t=min(v.y for v in p),max(v.y for v in p)
-    margin=min(l,b,1-r,1-t)
-    return dict(height=t-b,center=[(l+r)/2,(b+t)/2],margin=margin,
-                status="OUT" if margin < 0 else "EDGE" if margin<.05 else "OK")
-
-def build(ctx,obj,profiles=None,mode=None):
-    s=ctx.scene
-    mode=mode or s.ne_mode
-    if not s.camera or s.camera.data.type!='PERSP' or not obj or obj.type!='MESH':
-        raise ValueError("Select a mesh and set a perspective camera")
-    if s.render.use_border:
-        raise ValueError("Disable render region first")
-    src=s.camera.evaluated_get(ctx.evaluated_depsgraph_get())
-    pts=corners(obj)
-    center=sum(pts,Vector())/8
-    rot=src.matrix_world.to_quaternion()
-    back=rot @ Vector((0,0,1))
-    offsets=[(v-center).dot(back) for v in pts]
-    group=bpy.data.collections.new("NE • "+obj.name)
-    s.collection.children.link(group)
-    made=[]
-    try:
-        for idx,k in enumerate('abc'):
-            key=profiles[idx] if profiles else getattr(s,'ne_id_'+k)
-            item=LIB.get(key)
-            mm=item['mm'] if item else getattr(s,'ne_'+k)
-            data=bpy.data.cameras.new("NE %g mm"%mm)
-            cam=bpy.data.objects.new(data.name,data)
-            group.objects.link(cam)
-            made.append(cam)
-            for attr in ('sensor_width','sensor_height','sensor_fit','clip_start','clip_end'):
-                setattr(data,attr,getattr(src.data,attr))
-            width = gate_width(s)
-            if width is not None:
-                data.sensor_fit = 'HORIZONTAL'
-                data.sensor_width = width
-            data.lens=mm
-            cam.name=k.upper()+" • "+(label(item) if item else "%g mm"%mm)
-            cam["ne_profile"]=key
-            cam["ne_mode"]=mode
-            cam.rotation_mode='QUATERNION'
-            cam.rotation_quaternion=rot
-            lo=max(offsets)+data.clip_start+1e-5
-            hi=min(offsets)+data.clip_end-1e-4
-            def place(d):
-                cam.location=center+back*d
-                ctx.view_layer.update()
-                return measure(s,cam,pts).get('height',0)
-            if mode=='FIXED':
-                cam.location=src.matrix_world.translation
-                data.shift_x=src.data.shift_x
-                data.shift_y=src.data.shift_y
-                hi=(cam.location-center).dot(back)
-                if hi<=0: raise ValueError("Subject behind camera")
-            else:
-                goal=s.ne_fill/100
-                if lo>=hi or place(lo)<goal:
-                    raise ValueError("Check subject height and clipping range")
-                for _ in range(32):
-                    mid=(lo+hi)/2
-                    if place(mid)>goal: lo=mid
-                    else: hi=mid
-                if abs(place(hi)-goal)>.0001:
-                    raise ValueError("Cannot match height within clipping range")
-            data.dof.use_dof=s.ne_iris!='OFF'
-            data.dof.aperture_fstop=item['stop'] if item and s.ne_iris=='PROXY' else s.ne_fstop
-            if obj == s.ne_stage_head:
-                face = obj.matrix_world @ Vector((0,-.086, .067))
-                hi = max(data.clip_start,(cam.location-face).dot(back))
-            data.dof.focus_distance=hi
-            shape = s.ne_shape_a if profiles else getattr(s,'ne_shape_'+k)
-            data.dof.aperture_blades, data.dof.aperture_ratio = optics.LOOKS[shape][1:3]
-            cam['ne_shape'] = shape
-            ctx.view_layer.update()
-            framing=measure(s,cam,pts)
-            cam['ne_box']=framing.get('height',-1.)
-            cam['ne_status']=framing['status']
-            cam['ne_iris_mode']=s.ne_iris
-            cam["ne_target"]=obj
-            cam["ne_frame"]=s.frame_current
-        return made
-    except Exception:
-        for cam in made:
-            data=cam.data
-            bpy.data.objects.remove(cam,do_unlink=True)
-            bpy.data.cameras.remove(data)
-        bpy.data.collections.remove(group)
-        raise
-
-def audit(s,cams,obj):
-    start,sub=s.frame_current,s.frame_subframe
-    rows=[]
-    try:
-        for f in range(s.frame_start,s.frame_end+1):
-            s.frame_set(f)
-            pts=corners(obj)
-            for cam in cams:
-                c=cam.evaluated_get(bpy.context.evaluated_depsgraph_get())
-                rows.append(dict(frame=f,camera=cam.name,mm=c.data.lens,
-                                 sensor_width_mm=c.data.sensor_width, sensor_fit=c.data.sensor_fit,
-                                 profile=cam.get('ne_profile'),mode=cam.get('ne_mode'),
-                                 iris_shape=cam.get('ne_shape','CLEAR'),
-                                 f_number=c.data.dof.aperture_fstop if c.data.dof.use_dof else None,
-                                 focus_bu=c.data.dof.focus_distance,
-                                 **measure(s,c,pts)))
-    finally:
-        s.frame_set(start,subframe=sub)
-    return rows
+from .catalog import LIB, OPTIONS, FAMILIES, GATES, label, selection, matches, gate_width
+from .camera import corners, measure, build, audit
 
 class NE_OT_find(bpy.types.Operator):
     bl_idname="ne.find_lens"
@@ -209,38 +77,6 @@ class NE_OT_audit(bpy.types.Operator):
         s.ne_result="\n".join(summary+[report.name])
         return {'FINISHED'}
 
-FAMILIES = ["ARRI Signature", "ARRI / ZEISS Master", "ARRI / ZEISS Ultra",
-            "RED Pro", "Canon K35", "ZEISS Super Speed", "Soviet vintage"]
-GATES = [('SOURCE', 'Use source camera', 'Preserve sensor fit and dimensions'),
-         ('36', '36 mm width', 'Horizontal fit'),
-         ('25', '25 mm width', 'Horizontal fit'),
-         ('CUSTOM', 'Custom width', 'Horizontal fit'),
-         ('27.99','ARRI ALEXA 35 • 27.99 mm','4.6K open gate width'),
-         ('36.70','ARRI ALEXA Mini LF • 36.70 mm','4.5K open gate width'),
-         ('27.03','RED KOMODO 6K • 27.03 mm','Sensor width'),
-         ('40.96','RED V-RAPTOR 8K VV • 40.96 mm','Sensor width')]
-
-
-def matches(scene):
-    terms = scene.ne_query.casefold().split()
-    return sorted(((key, item) for key, item in LIB.items()
-                   if (scene.ne_family == 'ALL' or key.split('_')[0] == scene.ne_family)
-                   and (scene.ne_shelf=='ALL' or
-                        (scene.ne_shelf=='FAV' and key in scene.ne_stars.split()) or
-                        (scene.ne_shelf=='OLD' and key.startswith(('L4_', 'L5_', 'L6_'))) or
-                        (scene.ne_shelf=='MOD' and key.startswith(('L0_', 'L1_', 'L2_', 'L3_'))))
-                   and all(t in label(item).casefold() for t in terms)),
-                  key=lambda pair: pair[1]['mm'])
-
-
-def gate_width(scene):
-    if scene.ne_gate == 'SOURCE':
-        return None
-    if scene.ne_gate == 'CUSTOM':
-        return scene.ne_width
-    return float(scene.ne_gate)
-
-
 class NE_PT_browser(bpy.types.Panel):
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
@@ -256,27 +92,16 @@ class NE_PT_browser(bpy.types.Panel):
         layout.prop(s, 'ne_query', text='', icon='VIEWZOOM')
         layout.prop(s, 'ne_slot', expand=True)
         results = matches(s)
-        layout.label(text=f'{len(results)} matches • choose a lens')
+        layout.label(text=f'Assign to {s.ne_slot.upper()}   /   {len(s.ne_queue.split())} of 12 queued')
         studio.cards(layout,s,results)
-        for key, item in results:
-            row = layout.row(align=True)
-            op=row.operator('ne.library',text='',icon='SOLO_ON' if key in s.ne_stars.split() else 'SOLO_OFF')
-            op.action,op.key='FAVORITE',key
-            queued=key in s.ne_queue.split()
-            row.operator('ne.queue',text='',icon='CHECKBOX_HLT' if queued else 'CHECKBOX_DEHLT').key=key
-            selected = getattr(s, 'ne_id_' + s.ne_slot) == key
-            row.operator_context = 'EXEC_DEFAULT'
-            op = row.operator('ne.find_lens', text=label(item), depress=selected)
-            op.slot = s.ne_slot
-            op.choice = key
-            row.operator('wm.url_open', text='', icon='URL').url = item['source']
 
 
 class NE_PT_lens(bpy.types.Panel):
     bl_space_type='VIEW_3D'
     bl_region_type='UI'
     bl_category="NE Lens"
-    bl_label="NE LENS    /    08     Shot Compare"
+    bl_label="Shot Compare"
+    bl_order=1
     def draw(self,ctx):
         s=ctx.scene
         col=self.layout
@@ -287,7 +112,16 @@ class NE_PT_lens(bpy.types.Panel):
             mode.prop(s,'ne_fill',slider=True)
         else:
             mode.label(text='Camera stays • framing changes')
-        col.label(text="Select a mesh as subject")
+        active=ctx.active_object
+        valid=bool(active and active.type=='MESH' and s.camera and s.camera.data.type=='PERSP' and not s.render.use_border)
+        if not active or active.type!='MESH':
+            col.label(text='Select a mesh',icon='INFO')
+        elif not s.camera or s.camera.data.type!='PERSP':
+            col.label(text='Set a perspective camera',icon='INFO')
+        elif s.render.use_border:
+            col.label(text='Disable render border',icon='INFO')
+        else:
+            col.label(text=active.name,icon='MESH_DATA')
         for k in 'abc':
             box=col.box()
             row=box.row(align=True)
@@ -296,7 +130,7 @@ class NE_PT_lens(bpy.types.Panel):
             item=selection(s,k)
             if item:
                 row.operator('wm.url_open',text='',icon='URL').url=item['source']
-                box.label(text=label(item))
+
             else: box.prop(s,'ne_'+k,text='mm')
             if s.ne_iris != 'OFF': box.prop(s,'ne_shape_'+k)
         col.prop(s,'ne_gate',text='Gate')
@@ -305,7 +139,9 @@ class NE_PT_lens(bpy.types.Panel):
         col.prop(s,'ne_iris',text='')
         if s.ne_iris!='OFF': col.prop(s,'ne_fstop')
         if s.ne_iris=='PROXY': col.label(text="T as f is approximate",icon='INFO')
-        col.operator("ne.compare_lenses")
+        action=col.row()
+        action.enabled=valid
+        action.operator('ne.compare_lenses',text='Create A / B / C',icon='CAMERA_DATA')
         cams=variants(s)
         if cams:
             col.label(text=cams[0]['ne_target'].name+' / '+cams[0].get('ne_mode',''))
@@ -346,9 +182,9 @@ def register():
     S.ne_stage_camera=bpy.props.PointerProperty(type=bpy.types.Object)
     S.ne_gate = bpy.props.EnumProperty(items=GATES)
     S.ne_width = bpy.props.FloatProperty(name='Width (mm)', default=36, min=1, max=100)
-    S.ne_family = bpy.props.EnumProperty(items=[('ALL','All families','')] +
+    S.ne_family = bpy.props.EnumProperty(update=studio.reset_page,items=[('ALL','All families','')] +
         [(f'L{i}', name, '') for i, name in enumerate(FAMILIES)])
-    S.ne_query = bpy.props.StringProperty(name='Filter lenses')
+    S.ne_query = bpy.props.StringProperty(name='Filter lenses',update=studio.reset_page)
     S.ne_slot = bpy.props.EnumProperty(items=[(k, k.upper(), '') for k in 'abc'])
     S.ne_mode=bpy.props.EnumProperty(name='Position',default='FIXED',items=[
         ('MATCH','Dolly • match box height','Dolly along optical axis and recenter'),
